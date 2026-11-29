@@ -26,6 +26,7 @@ import app_settings
 from app_settings import retention_days
 import rollup
 from migrations import migrate
+import adguard
 from csv_export import CSV_COLUMNS, csv_safe, csv_text
 from ipinfo import fetch_ipinfo as lookup_ipinfo, public_ip, stored_ipinfo
 from periods import period_bounds, previous_period, previous_totals
@@ -47,6 +48,7 @@ OPTIONS = DATA / "options.json"
 SETTINGS = json.loads(OPTIONS.read_text(encoding="utf-8")) if OPTIONS.exists() else {}
 ZONE = ZoneInfo(SETTINGS.get("timezone", "Europe/Amsterdam"))
 STATUS = {}
+DNS_NAMES = None  # DnsNames als adguard_url is ingesteld
 ROUTER_HOSTS = {}
 ROUTER_LINKS = {}
 # De bestanden van het dashboard staan vast. Ze worden één keer gelezen, zodat een verzoek nooit een pad
@@ -726,6 +728,14 @@ def report(day, period, kind, source, now=None):
             if kind == "peer" else dict(row)
             for row in leaders
         ]
+        names = DNS_NAMES
+        if names:
+            for item in destinations:
+                if not item["domain"] and (found := names.lookup(item["ip"])):
+                    item["domain"], item["evidence"] = found, adguard.SOURCE
+            if kind == "peer":
+                for row in rows:
+                    row["dns_name"] = names.lookup(row["source"])
         details = stored_ipinfo(db, {row["lookup_ip"] for row in rows + destinations if row.get("lookup_ip")})
         for row in rows + destinations:
             if row.get("lookup_ip") in details:
@@ -735,6 +745,7 @@ def report(day, period, kind, source, now=None):
         "rows": rows,
         "buckets": [dict(row) for row in buckets],
         "status": STATUS, "first": first, "previous": previous, "destinations": destinations,
+        "dns_names": names.status() if names else {"enabled": False},
         "destinations_truncated": len(matching) > 100,
         "upstream_modem": {
             "name": SETTINGS.get("upstream_modem_name", "").strip(),
@@ -758,6 +769,21 @@ def ipinfo_lookup(address):
                     address, *(details.get(key, "") for key in ("asn", "as_name", "as_domain"))
                 ))
         return details
+
+
+def start_dns_names():
+    """Lees het DNS-log van AdGuard Home als adguard_url is ingesteld, zodat IP-adressen een naam krijgen."""
+    global DNS_NAMES
+    try:
+        url = adguard.normalize_url(SETTINGS.get("adguard_url", ""))
+    except ValueError as error:
+        logging.warning("DNS-namen staan uit: %s", error)
+        return
+    if not url:
+        return
+    username, password = SETTINGS.get("adguard_username", ""), SETTINGS.get("adguard_password", "")
+    DNS_NAMES = adguard.DnsNames(lambda: adguard.fetch_querylog(url, username, password))
+    threading.Thread(target=adguard.refresh_loop, args=(DNS_NAMES,), daemon=True).start()
 
 
 class Dashboard(BaseHTTPRequestHandler):
@@ -1059,6 +1085,7 @@ if __name__ == "__main__":
         LIVE.restore(load_alerts())
     except sqlite3.Error:
         logging.exception("Bewaarde verkeerspieken konden niet worden gelezen")
+    start_dns_names()
     logging.info("HA-Bandwidth %s gestart op poort 63187", version)
     threading.Thread(target=backup_scheduler, daemon=True).start()
     threading.Thread(target=collect, daemon=True).start()

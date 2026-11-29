@@ -195,6 +195,8 @@ const translations = new Map([
   ["Kies een heel aantal dagen van {min} tot en met {max}.",["Choose a whole number of days from {min} to {max}.","Elige un número entero de días de {min} a {max}.","Wähle eine ganze Zahl von Tagen zwischen {min} und {max}."]],
   ["Bevestig eerst dat je oudere metingen wilt verwijderen.",["First confirm that you want to delete older measurements.","Confirma primero que quieres eliminar las mediciones más antiguas.","Bestätige zuerst, dass du ältere Messwerte löschen möchtest."]],
   ["Opslaan is mislukt. Probeer het opnieuw.",["Saving failed. Try again.","No se pudo guardar. Inténtalo de nuevo.","Speichern fehlgeschlagen. Versuche es erneut."]],
+  ["Naam uit het DNS-log van AdGuard Home",["Name from the AdGuard Home DNS log","Nombre del registro DNS de AdGuard Home","Name aus dem DNS-Protokoll von AdGuard Home"]],
+  [" Namen met AdGuard Home komen uit het DNS-log; een adres kan op meer namen horen, de recentste wordt getoond.",[" Names marked AdGuard Home come from the DNS log; an address can belong to several names, the most recent is shown."," Los nombres marcados con AdGuard Home vienen del registro DNS; una dirección puede tener varios nombres, se muestra el más reciente."," Namen mit AdGuard Home stammen aus dem DNS-Protokoll; eine Adresse kann zu mehreren Namen gehören, der neueste wird angezeigt."]],
   ["Uurdetail",["Hourly detail","Detalle por hora","Stundendetail"]],
   ["Metingen worden per uur bewaard. Oude dagen kun je samenvatten tot één dagtotaal, zodat de database klein blijft. Totalen, grafieken per dag, week, maand en jaar en de CSV-export blijven kloppen.",["Measurements are kept per hour. You can summarize old days into one daily total to keep the database small. Totals, charts per day, week, month and year, and the CSV export stay correct.","Las mediciones se guardan por hora. Puedes resumir los días antiguos en un total diario para que la base de datos sea pequeña. Los totales, los gráficos por día, semana, mes y año y la exportación CSV siguen siendo correctos.","Messungen werden pro Stunde gespeichert. Alte Tage kannst du zu einer Tagessumme zusammenfassen, damit die Datenbank klein bleibt. Summen, Diagramme pro Tag, Woche, Monat und Jahr sowie der CSV-Export bleiben korrekt."]],
   ["Uurdetail bewaren (dagen, 0 = altijd)",["Keep hourly detail (days, 0 = always)","Conservar el detalle por hora (días, 0 = siempre)","Stundendetail behalten (Tage, 0 = immer)"]],
@@ -395,6 +397,15 @@ function countCells(row, rx, tx, available = true) {
     cell.textContent = available ? bytes(value) : "—";
     if (available) cell.dataset.sortNumber = value;
   }
+}
+
+function addDnsName(cell, name) {
+  if (!name) return;
+  const label = document.createElement("span");
+  label.className = "ip-result";
+  label.textContent = name;
+  label.title = t("Naam uit het DNS-log van AdGuard Home");
+  cell.append(label);
 }
 
 function addRouterHost(cell, host) {
@@ -604,6 +615,7 @@ function table(rows) {
     const cell = tr.insertCell();
     cell.append(button);
     addRouterHost(cell, row.router_host);
+    addDnsName(cell, row.dns_name);
     addIpLookup(cell, row.lookup_ip, row.ipinfo);
     countCells(tr, row.rx, row.tx);
   }
@@ -634,6 +646,7 @@ function showDestinations(data) {
   } else {
     if (kind === "host") note += t(" Bij download zie je het bron-IP. Bij upload zie je het doel-IP.");
     if (rows.some(row => row.router_host)) note += t(" Apparaatnamen en MAC-adressen komen uit de huidige OpenWrt-lijst.");
+    if (rows.some(row => row.evidence === "AdGuard Home")) note += t(" Namen met AdGuard Home komen uit het DNS-log; een adres kan op meer namen horen, de recentste wordt getoond.");
     if (data.destinations_truncated) note += t(" De tabel toont de 100 grootste regels.");
   }
   el("destinations-note").textContent = note;

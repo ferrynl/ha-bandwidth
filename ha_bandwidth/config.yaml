@@ -1,6 +1,6 @@
 name: HA-Bandwidth
 slug: ha_bandwidth
-version: "0.15.0"
+version: "0.16.0"
 description: Netwerkverkeer van de Home Assistant-server en apps
 url: https://github.com/ferrynl/ha-bandwidth
 arch:
@@ -29,6 +29,9 @@ options:
   track_peers: true
   track_app_destinations: true
   ipinfo_token: ""
+  adguard_url: ""
+  adguard_username: ""
+  adguard_password: ""
   upstream_modem_name: ""
   upstream_modem_ip: ""
   zyxel_direct: false
@@ -54,6 +57,9 @@ schema:
   track_peers: bool
   track_app_destinations: bool
   ipinfo_token: password
+  adguard_url: str
+  adguard_username: str
+  adguard_password: password
   upstream_modem_name: str
   upstream_modem_ip: str
   zyxel_direct: bool

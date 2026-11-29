@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0
+
+- Nieuw: namen bij IP-adressen uit het DNS-log van AdGuard Home. Stel `adguard_url` (en eventueel `adguard_username` en `adguard_password`) in bij Configuratie. De namen staan in de bestemmingstabel en de lijst met IP-adressen. Zonder instelling verandert er niets.
+
 ## 0.15.0
 
 - Nieuw op de pagina **Instellingen**: **Uurdetail**. Vat uurmetingen ouder dan een instelbaar aantal dagen samen tot dagtotalen, zodat de database klein blijft bij een lange bewaartijd. Standaard uit. Totalen, grafieken per dag, week, maand en jaar en de CSV-export blijven kloppen. Het dashboard vraagt om bevestiging omdat het definitief is.
