@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.0
+
+- AdGuard Home stel je nu ook in op de pagina **Instellingen** (adres, gebruikersnaam, wachtwoord), zonder herstart. Na **Opslaan en testen** zie je direct of de verbinding werkt en hoeveel adressen een naam hebben, of de reden als het niet lukt.
+- Het opgeslagen wachtwoord wordt nooit naar de pagina teruggestuurd. Het bestand met instellingen is alleen leesbaar voor de app.
+
 ## 0.16.0
 
 - Nieuw: namen bij IP-adressen uit het DNS-log van AdGuard Home. Stel `adguard_url` (en eventueel `adguard_username` en `adguard_password`) in bij Configuratie. De namen staan in de bestemmingstabel en de lijst met IP-adressen. Zonder instelling verandert er niets.

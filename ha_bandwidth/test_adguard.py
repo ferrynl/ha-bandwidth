@@ -60,7 +60,9 @@ class CacheTests(unittest.TestCase):
         self.assertTrue(names.refresh())
         self.assertFalse(names.refresh())
         self.assertEqual(names.lookup("93.184.216.34"), "video.example.net")
-        self.assertEqual(names.status(), {"enabled": True, "entries": 3, "error": "AdGuard Home is niet bereikbaar."})
+        status = names.status()
+        self.assertEqual((status["entries"], status["error"], status["error_code"]), (3, "AdGuard Home is niet bereikbaar.", "other"))
+        self.assertIsNotNone(status["updated"], "tijdstip van de laatste geslaagde verversing blijft staan")
 
     def test_lookup_accepts_other_spellings_and_unknown_input(self):
         names = adguard.DnsNames(lambda: LOG)

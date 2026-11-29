@@ -6,8 +6,10 @@ zitten er bewust niet in, zodat dit los te testen is.
 
 import json
 import math
+import os
 from datetime import date
 
+import adguard
 from budget import SOURCES
 
 RETENTION_RANGE = (30, 3650)
@@ -46,6 +48,9 @@ def load(path):
         settings["retention_days"] = data["retention_days"]
     if data.get("hourly_days") == 0 or whole(data.get("hourly_days"), *HOURLY_RANGE):
         settings["hourly_days"] = data["hourly_days"]
+    saved = data.get("adguard")
+    if isinstance(saved, dict) and clean_adguard(saved)[1] is None:
+        settings["adguard"] = clean_adguard(saved)[0]
     saved = data.get("budget")
     if isinstance(saved, dict) and clean_budget(saved)[1] is None:
         settings["budget"] = clean_budget(saved)[0]
@@ -65,6 +70,7 @@ def save(path, settings):
     """Schrijf atomair, zodat een onderbreking nooit een half bestand achterlaat."""
     staging = path.with_suffix(".tmp")
     staging.write_text(json.dumps(settings), encoding="utf-8")
+    os.chmod(staging, 0o600)  # kan een wachtwoord bevatten
     staging.replace(path)
 
 
@@ -93,6 +99,35 @@ def clean_used_gb(body):
     if value is not None and not number(value, 0, BUDGET_LIMIT_MAX):
         return None, "Vul een getal in van 0 tot en met 1.000.000 gigabyte."
     return value, None
+
+
+def clean_adguard(body, stored_password=""):
+    """Valideer het AdGuard Home-formulier. Geeft (waarden, None) of (None, foutmelding) terug.
+
+    Een wachtwoord dat ontbreekt of None is, laat het opgeslagen wachtwoord staan; een lege tekst wist het."""
+    if not isinstance(body, dict) or not isinstance(body.get("url", ""), str):
+        return None, "Ongeldige instellingen."
+    try:
+        url = adguard.normalize_url(body.get("url", ""))
+    except ValueError as error:
+        return None, str(error)
+    username = body.get("username", "")
+    if not isinstance(username, str) or len(username) > 200 or ":" in username or not username.isprintable():
+        return None, "Vul een geldige gebruikersnaam in, zonder dubbele punt."
+    password = body.get("password")
+    if password is None:
+        password = stored_password
+    if not isinstance(password, str) or len(password) > 500 or not password.isprintable():
+        return None, "Vul een geldig wachtwoord in."
+    return {"url": url, "username": username, "password": password}, None
+
+
+def adguard_options(options, saved):
+    """De AdGuard Home-instellingen: wat op de pagina Instellingen is opgeslagen gaat voor op Configuratie."""
+    if saved:
+        return saved
+    return {"url": options.get("adguard_url", ""), "username": options.get("adguard_username", ""),
+            "password": options.get("adguard_password", "")}
 
 
 def hourly_days(options):
