@@ -88,6 +88,24 @@ De netwerkkaart onderscheidt de door OpenWrt gerapporteerde aansluiting van logi
 
 Onder download, upload en totaal staat het verschil met de vorige dag, week, maand of het vorige jaar. Loopt de gekozen periode nog, dan vergelijkt de app met hetzelfde moment in de vorige periode. Anders zou een halve dag altijd tegen een hele dag verliezen. De vergelijking verschijnt alleen als de vorige periode helemaal binnen de meetgeschiedenis valt en verkeer bevat. Bij een filter op één bron geldt de vergelijking voor die bron.
 
+## Namen bij IP-adressen met AdGuard Home
+
+In de lijsten staan vooral IP-adressen. Draai je AdGuard Home als DNS-server, dan kan de app uit het DNS-log halen welke naam bij een adres hoort ("video.example.net" in plaats van alleen een nummer).
+
+1. Vul bij **HA-Bandwidth → Configuratie** `adguard_url` in, bijvoorbeeld `http://192.168.1.2:3000` (alleen schema, adres en poort, geen pad of inloggegevens).
+2. Heb je een gebruikersnaam en wachtwoord voor AdGuard Home ingesteld, vul dan `adguard_username` en `adguard_password` in.
+3. Sla op en herstart de app.
+
+Wat je ziet:
+- In de bestemmingstabel verschijnt de naam als **naam (AdGuard Home)** bij verbindingen waar de app zelf geen naam had zien langskomen (bijvoorbeeld via TLS). Een naam die de app zelf waarnam gaat voor.
+- In de lijst **IP-adressen** staat de naam naast het adres.
+
+Goed om te weten:
+- De app vraagt elke twee minuten de laatste 1000 vragen op en onthoudt de recentste naam per adres (maximaal 20.000 adressen, tot de volgende herstart). Een adres dat op meerdere namen hoort (CDN's), toont de recentste.
+- Namen verschijnen bij het bekijken. Ze worden niet in de database bewaard, dus oudere periodes tonen alleen namen die AdGuard Home dan nog kent.
+- De verbinding met AdGuard Home loopt via een gewone `http`- of `https`-verbinding op je eigen netwerk. Een fout (onbereikbaar, verkeerde inloggegevens) staat in het logboek en laat de rest van de app ongemoeid.
+- **NextDNS** kan hiervoor niet dienen. Het NextDNS-log bevat per vraag het domein en het apparaat, maar niet de IP-adressen uit het antwoord, dus een adres in het verkeer is niet aan een naam te koppelen. Draai je AdGuard Home met NextDNS als upstream, dan is AdGuard Home de juiste bron. [NextDNS API](https://nextdns.github.io/api)
+
 ## Databudget
 
 Stel het budget van je databundel in op de pagina **Instellingen** van het dashboard, onder **Databudget instellen**. Een limiet van 0 zet het budget uit. Wat je daar opslaat gaat voor op de opties onder **HA-Bandwidth → Configuratie**, die als beginwaarde blijven werken. Zonder `data_budget_gb` (of met 0) en zonder opgeslagen instelling is het budget uit. Wijzig je de dag waarop de cyclus begint, dan vervalt een eerder ingevulde correctie.
