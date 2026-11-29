@@ -197,6 +197,29 @@ const translations = new Map([
   ["Opslaan is mislukt. Probeer het opnieuw.",["Saving failed. Try again.","No se pudo guardar. Inténtalo de nuevo.","Speichern fehlgeschlagen. Versuche es erneut."]],
   ["Naam uit het DNS-log van AdGuard Home",["Name from the AdGuard Home DNS log","Nombre del registro DNS de AdGuard Home","Name aus dem DNS-Protokoll von AdGuard Home"]],
   [" Namen met AdGuard Home komen uit het DNS-log; een adres kan op meer namen horen, de recentste wordt getoond.",[" Names marked AdGuard Home come from the DNS log; an address can belong to several names, the most recent is shown."," Los nombres marcados con AdGuard Home vienen del registro DNS; una dirección puede tener varios nombres, se muestra el más reciente."," Namen mit AdGuard Home stammen aus dem DNS-Protokoll; eine Adresse kann zu mehreren Namen gehören, der neueste wird angezeigt."]],
+  ["AdGuard Home",["AdGuard Home","AdGuard Home","AdGuard Home"]],
+  ["Laat IP-adressen een naam krijgen uit het DNS-log van AdGuard Home. Laat het adres leeg om dit uit te zetten.",["Give IP addresses a name from the AdGuard Home DNS log. Leave the address empty to turn this off.","Da un nombre a las direcciones IP con el registro DNS de AdGuard Home. Deja la dirección vacía para desactivarlo.","Gib IP-Adressen einen Namen aus dem DNS-Protokoll von AdGuard Home. Lass die Adresse leer, um dies auszuschalten."]],
+  ["Adres van AdGuard Home (bijvoorbeeld http://192.168.1.2:3000)",["Address of AdGuard Home (for example http://192.168.1.2:3000)","Dirección de AdGuard Home (por ejemplo http://192.168.1.2:3000)","Adresse von AdGuard Home (zum Beispiel http://192.168.1.2:3000)"]],
+  ["Gebruikersnaam (leeg als AdGuard Home geen login heeft)",["Username (empty if AdGuard Home has no login)","Usuario (vacío si AdGuard Home no tiene inicio de sesión)","Benutzername (leer, wenn AdGuard Home keine Anmeldung hat)"]],
+  ["Wachtwoord",["Password","Contraseña","Passwort"]],
+  ["Opgeslagen wachtwoord wissen",["Clear the saved password","Borrar la contraseña guardada","Gespeichertes Passwort löschen"]],
+  ["Opslaan en testen",["Save and test","Guardar y probar","Speichern und testen"]],
+  ["(ongewijzigd)",["(unchanged)","(sin cambios)","(unverändert)"]],
+  ["Opgeslagen.",["Saved.","Guardado.","Gespeichert."]],
+  ["Verbinden met AdGuard Home…",["Connecting to AdGuard Home…","Conectando con AdGuard Home…","Verbindung mit AdGuard Home wird hergestellt…"]],
+  ["AdGuard Home staat uit. Vul een adres in om namen bij IP-adressen te tonen.",["AdGuard Home is off. Enter an address to show names for IP addresses.","AdGuard Home está desactivado. Introduce una dirección para mostrar nombres de direcciones IP.","AdGuard Home ist aus. Gib eine Adresse ein, um Namen für IP-Adressen anzuzeigen."]],
+  ["Niet verbonden: {reason}",["Not connected: {reason}","No conectado: {reason}","Nicht verbunden: {reason}"]],
+  ["Verbonden, maar er zijn nog geen namen gevonden. Controleer of het querylog in AdGuard Home aan staat en wacht tot er verkeer is.",["Connected, but no names found yet. Check that the query log is on in AdGuard Home and wait for traffic.","Conectado, pero aún no se han encontrado nombres. Comprueba que el registro de consultas está activado en AdGuard Home y espera a que haya tráfico.","Verbunden, aber noch keine Namen gefunden. Prüfe, ob das Abfrageprotokoll in AdGuard Home aktiviert ist, und warte auf Datenverkehr."]],
+  ["Verbonden. {entries} adressen met een naam, laatst gelezen om {time}. Je ziet de namen in de lijst met IP-adressen en in de bestemmingstabel.",["Connected. {entries} addresses with a name, last read at {time}. You can see the names in the IP address list and the destinations table.","Conectado. {entries} direcciones con nombre, leído por última vez a las {time}. Ves los nombres en la lista de direcciones IP y en la tabla de destinos.","Verbunden. {entries} Adressen mit Namen, zuletzt gelesen um {time}. Die Namen siehst du in der IP-Adressliste und in der Zieltabelle."]],
+  ["AdGuard Home accepteert de ingestelde inloggegevens niet.",["AdGuard Home does not accept the saved login.","AdGuard Home no acepta las credenciales guardadas.","AdGuard Home akzeptiert die gespeicherten Anmeldedaten nicht."]],
+  ["AdGuard Home is niet bereikbaar.",["AdGuard Home cannot be reached.","No se puede acceder a AdGuard Home.","AdGuard Home ist nicht erreichbar."]],
+  ["AdGuard Home gaf een foutmelding terug (HTTP {code}).",["AdGuard Home returned an error (HTTP {code}).","AdGuard Home devolvió un error (HTTP {code}).","AdGuard Home hat einen Fehler gemeldet (HTTP {code})."]],
+  ["AdGuard Home gaf een te groot antwoord.",["AdGuard Home returned a response that is too large.","AdGuard Home devolvió una respuesta demasiado grande.","AdGuard Home hat eine zu große Antwort geliefert."]],
+  ["AdGuard Home gaf een onverwacht antwoord.",["AdGuard Home returned an unexpected response.","AdGuard Home devolvió una respuesta inesperada.","AdGuard Home hat eine unerwartete Antwort geliefert."]],
+  ["Het adres moet er zo uitzien: http://192.168.1.2:3000, zonder pad of inloggegevens.",["The address must look like this: http://192.168.1.2:3000, without a path or login details.","La dirección debe tener este aspecto: http://192.168.1.2:3000, sin ruta ni credenciales.","Die Adresse muss so aussehen: http://192.168.1.2:3000, ohne Pfad oder Anmeldedaten."]],
+  ["adguard_url moet een adres zijn als http://192.168.1.2:3000, zonder pad of inloggegevens.",["The address must look like this: http://192.168.1.2:3000, without a path or login details.","La dirección debe tener este aspecto: http://192.168.1.2:3000, sin ruta ni credenciales.","Die Adresse muss so aussehen: http://192.168.1.2:3000, ohne Pfad oder Anmeldedaten."]],
+  ["Vul een geldige gebruikersnaam in, zonder dubbele punt.",["Enter a valid username, without a colon.","Introduce un usuario válido, sin dos puntos.","Gib einen gültigen Benutzernamen ohne Doppelpunkt ein."]],
+  ["Vul een geldig wachtwoord in.",["Enter a valid password.","Introduce una contraseña válida.","Gib ein gültiges Passwort ein."]],
   ["Uurdetail",["Hourly detail","Detalle por hora","Stundendetail"]],
   ["Metingen worden per uur bewaard. Oude dagen kun je samenvatten tot één dagtotaal, zodat de database klein blijft. Totalen, grafieken per dag, week, maand en jaar en de CSV-export blijven kloppen.",["Measurements are kept per hour. You can summarize old days into one daily total to keep the database small. Totals, charts per day, week, month and year, and the CSV export stay correct.","Las mediciones se guardan por hora. Puedes resumir los días antiguos en un total diario para que la base de datos sea pequeña. Los totales, los gráficos por día, semana, mes y año y la exportación CSV siguen siendo correctos.","Messungen werden pro Stunde gespeichert. Alte Tage kannst du zu einer Tagessumme zusammenfassen, damit die Datenbank klein bleibt. Summen, Diagramme pro Tag, Woche, Monat und Jahr sowie der CSV-Export bleiben korrekt."]],
   ["Uurdetail bewaren (dagen, 0 = altijd)",["Keep hourly detail (days, 0 = always)","Conservar el detalle por hora (días, 0 = siempre)","Stundendetail behalten (Tage, 0 = immer)"]],
@@ -1300,6 +1323,84 @@ el("retention-form").addEventListener("submit", async event => {
 });
 
 loadRetention();
+
+const adguard = {state: null};
+
+function adguardError(state) {
+  const code = state.error_code;
+  if (code === "auth") return t("AdGuard Home accepteert de ingestelde inloggegevens niet.");
+  if (code === "unreachable") return t("AdGuard Home is niet bereikbaar.");
+  if (code === "http") return t("AdGuard Home gaf een foutmelding terug (HTTP {code}).", {code: (state.error.match(/\d+/) || [""])[0]});
+  if (code === "too_large") return t("AdGuard Home gaf een te groot antwoord.");
+  if (code === "bad_response") return t("AdGuard Home gaf een onverwacht antwoord.");
+  if (code === "address") return t("Het adres moet er zo uitzien: http://192.168.1.2:3000, zonder pad of inloggegevens.");
+  return state.error;
+}
+
+function adguardMessage(state) {
+  if (!state.url) return t("AdGuard Home staat uit. Vul een adres in om namen bij IP-adressen te tonen.");
+  if (state.error) return t("Niet verbonden: {reason}", {reason: adguardError(state)});
+  if (!state.enabled || !state.updated) return t("Verbinden met AdGuard Home…");
+  const time = new Date(state.updated).toLocaleTimeString(locale, {hour: "2-digit", minute: "2-digit"});
+  if (!state.entries) return t("Verbonden, maar er zijn nog geen namen gevonden. Controleer of het querylog in AdGuard Home aan staat en wacht tot er verkeer is.");
+  return t("Verbonden. {entries} adressen met een naam, laatst gelezen om {time}. Je ziet de namen in de lijst met IP-adressen en in de bestemmingstabel.", {entries: state.entries, time});
+}
+
+function showAdguard(state) {
+  adguard.state = state;
+  el("adguard-url").value = state.url;
+  el("adguard-username").value = state.username;
+  el("adguard-password").value = "";
+  el("adguard-password").placeholder = state.has_password ? t("(ongewijzigd)") : "";
+  el("adguard-clear-row").hidden = !state.has_password;
+  el("adguard-clear").checked = false;
+  el("adguard-connection").textContent = adguardMessage(state);
+}
+
+async function loadAdguard() {
+  if (embeddedCard) return;
+  try {
+    const response = await fetch("./api/settings/adguard");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    showAdguard(await response.json());
+  } catch {
+    el("adguard-card").hidden = true;
+  }
+}
+
+el("adguard-form").addEventListener("input", () => { el("adguard-status").textContent = ""; });
+el("adguard-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const status = el("adguard-status");
+  const body = {url: el("adguard-url").value.trim(), username: el("adguard-username").value.trim()};
+  if (el("adguard-password").value) body.password = el("adguard-password").value;
+  else if (el("adguard-clear").checked) body.password = "";
+  el("adguard-save").disabled = true;
+  el("adguard-connection").textContent = body.url ? t("Verbinden met AdGuard Home…") : "";
+  try {
+    const response = await fetch("./api/settings/adguard", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-HA-Bandwidth-Settings": "1"},
+      body: JSON.stringify(body),
+    });
+    if (response.status === 400) {
+      const data = await response.json().catch(() => ({}));
+      status.textContent = t(data.error || "Opslaan is mislukt. Probeer het opnieuw.");
+      el("adguard-connection").textContent = adguard.state ? adguardMessage(adguard.state) : "";
+      return;
+    }
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    showAdguard(await response.json());
+    status.textContent = t("Opgeslagen.");
+    if (typeof refresh === "function") refresh();
+  } catch {
+    status.textContent = t("Opslaan is mislukt. Probeer het opnieuw.");
+    el("adguard-connection").textContent = adguard.state ? adguardMessage(adguard.state) : "";
+  } finally {
+    el("adguard-save").disabled = false;
+  }
+});
+loadAdguard();
 
 const hourly = {state: null, affected: 0};
 

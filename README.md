@@ -92,9 +92,13 @@ Onder download, upload en totaal staat het verschil met de vorige dag, week, maa
 
 In de lijsten staan vooral IP-adressen. Draai je AdGuard Home als DNS-server, dan kan de app uit het DNS-log halen welke naam bij een adres hoort ("video.example.net" in plaats van alleen een nummer).
 
-1. Vul bij **HA-Bandwidth → Configuratie** `adguard_url` in, bijvoorbeeld `http://192.168.1.2:3000` (alleen schema, adres en poort, geen pad of inloggegevens).
-2. Heb je een gebruikersnaam en wachtwoord voor AdGuard Home ingesteld, vul dan `adguard_username` en `adguard_password` in.
-3. Sla op en herstart de app.
+1. Open het dashboard, ga naar **Instellingen** en vul onder **AdGuard Home** het adres in, bijvoorbeeld `http://192.168.1.2:3000` (alleen schema, adres en poort, geen pad of inloggegevens).
+2. Heb je een gebruikersnaam en wachtwoord voor AdGuard Home ingesteld, vul die dan ook in. Laat je het wachtwoord leeg bij een volgende keer opslaan, dan blijft het opgeslagen wachtwoord staan. Met het vinkje **Opgeslagen wachtwoord wissen** verdwijnt het.
+3. Klik op **Opslaan en testen**. Een herstart is niet nodig.
+
+**Zien dat het werkt:** direct na het opslaan staat onder het formulier de stand van de verbinding. Bijvoorbeeld *Verbonden. 842 adressen met een naam, laatst gelezen om 09:12.* Gaat er iets mis, dan staat er *Niet verbonden:* met de reden (niet bereikbaar, inloggegevens geweigerd, een foutmelding van AdGuard Home of een ongeldig adres). *Verbonden, maar er zijn nog geen namen gevonden* betekent dat het querylog in AdGuard Home aan moet staan of dat er nog geen verkeer is geweest. Daarna zie je de namen in de lijst met IP-adressen en in de bestemmingstabel.
+
+De waarden op de pagina Instellingen gaan voor op de opties `adguard_url`, `adguard_username` en `adguard_password` onder **HA-Bandwidth → Configuratie**. Die opties blijven werken als beginwaarde. Het wachtwoord wordt in `/data/app-settings.json` bewaard (alleen leesbaar voor de app) en wordt nooit teruggestuurd naar de pagina.
 
 Wat je ziet:
 - In de bestemmingstabel verschijnt de naam als **naam (AdGuard Home)** bij verbindingen waar de app zelf geen naam had zien langskomen (bijvoorbeeld via TLS). Een naam die de app zelf waarnam gaat voor.

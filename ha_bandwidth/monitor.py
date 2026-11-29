@@ -48,7 +48,9 @@ OPTIONS = DATA / "options.json"
 SETTINGS = json.loads(OPTIONS.read_text(encoding="utf-8")) if OPTIONS.exists() else {}
 ZONE = ZoneInfo(SETTINGS.get("timezone", "Europe/Amsterdam"))
 STATUS = {}
-DNS_NAMES = None  # DnsNames als adguard_url is ingesteld
+DNS_NAMES = None  # DnsNames als AdGuard Home is ingesteld
+DNS_STOP = None
+DNS_LOCK = threading.Lock()
 ROUTER_HOSTS = {}
 ROUTER_LINKS = {}
 # De bestanden van het dashboard staan vast. Ze worden één keer gelezen, zodat een verzoek nooit een pad
@@ -771,19 +773,61 @@ def ipinfo_lookup(address):
         return details
 
 
-def start_dns_names():
-    """Lees het DNS-log van AdGuard Home als adguard_url is ingesteld, zodat IP-adressen een naam krijgen."""
-    global DNS_NAMES
-    try:
-        url = adguard.normalize_url(SETTINGS.get("adguard_url", ""))
-    except ValueError as error:
-        logging.warning("DNS-namen staan uit: %s", error)
-        return
-    if not url:
-        return
-    username, password = SETTINGS.get("adguard_username", ""), SETTINGS.get("adguard_password", "")
-    DNS_NAMES = adguard.DnsNames(lambda: adguard.fetch_querylog(url, username, password))
-    threading.Thread(target=adguard.refresh_loop, args=(DNS_NAMES,), daemon=True).start()
+def adguard_current():
+    return app_settings.adguard_options(SETTINGS, load_app_settings().get("adguard"))
+
+
+def start_dns_names(immediate=True):
+    """(Her)start het lezen van het DNS-log van AdGuard Home met de geldende instellingen.
+
+    Geeft een foutmelding terug als het adres ongeldig is, anders een lege tekst."""
+    global DNS_NAMES, DNS_STOP
+    with DNS_LOCK:
+        if DNS_STOP:
+            DNS_STOP.set()
+        DNS_NAMES = DNS_STOP = None
+        options = adguard_current()
+        try:
+            url = adguard.normalize_url(options["url"])
+        except ValueError as error:
+            logging.warning("DNS-namen staan uit: %s", error)
+            return str(error)
+        if not url:
+            return ""
+        username, password = options["username"], options["password"]
+        names = adguard.DnsNames(lambda: adguard.fetch_querylog(url, username, password))
+        stop = threading.Event()
+        DNS_NAMES, DNS_STOP = names, stop
+    threading.Thread(target=adguard.refresh_loop, args=(names, 120, stop, immediate), daemon=True).start()
+    return ""
+
+
+def adguard_state(address_error=""):
+    """De instellingen en de stand van de verbinding voor de pagina Instellingen. Het wachtwoord gaat nooit mee."""
+    options, names = adguard_current(), DNS_NAMES
+    state = {"url": options["url"], "username": options["username"], "has_password": bool(options["password"]),
+             "from_settings_page": "adguard" in load_app_settings(), "enabled": False, "entries": 0,
+             "error": address_error or None, "error_code": "address" if address_error else None, "updated": None}
+    if names:
+        found = names.status()
+        state.update(enabled=True, entries=found["entries"], error=found["error"], error_code=found["error_code"],
+                     updated=datetime.fromtimestamp(found["updated"], ZONE).isoformat() if found["updated"] else None)
+    return state
+
+
+def change_adguard(body):
+    """Bewaar de AdGuard Home-instellingen, start de koppeling opnieuw en lees direct het log, zodat het resultaat zichtbaar is."""
+    values, error = app_settings.clean_adguard(body, adguard_current()["password"])
+    if error:
+        return 400, {"error": error}
+    with SETTINGS_LOCK:
+        save_app_settings({**load_app_settings(), "adguard": values})
+    address_error = start_dns_names(immediate=False)
+    names = DNS_NAMES
+    if names:
+        names.refresh()
+    logging.info("AdGuard Home ingesteld: %s", "uit" if not values["url"] else "aan")
+    return 200, adguard_state(address_error)
 
 
 class Dashboard(BaseHTTPRequestHandler):
@@ -817,6 +861,9 @@ class Dashboard(BaseHTTPRequestHandler):
                 return
             payload = {"enabled": False} if status is None else dict(status, enabled=True)
             self.reply(json.dumps(payload).encode(), "application/json")
+            return
+        if url.path == "/api/settings/adguard":
+            self.reply(json.dumps(adguard_state()).encode(), "application/json")
             return
         if url.path == "/api/settings/hourly":
             self.reply(json.dumps(hourly_state()).encode(), "application/json")
@@ -932,7 +979,8 @@ class Dashboard(BaseHTTPRequestHandler):
         # Een eigen header dwingt een CORS-preflight af, zodat andere websites hier niet naartoe kunnen posten.
         change = {"/api/settings": change_retention, "/api/settings/budget": calibrate_budget,
                   "/api/settings/budget-config": change_budget,
-                  "/api/settings/hourly": change_hourly}.get(path)
+                  "/api/settings/hourly": change_hourly,
+                  "/api/settings/adguard": change_adguard}.get(path)
         header = "X-HA-Bandwidth-Settings" if change else "X-HA-Bandwidth-Restore"
         if self.client_address[0] != "172.30.32.2" or self.headers.get(header) != "1":
             self.send_error(403)

@@ -196,6 +196,22 @@
         <p id="hourly-status" role="status"></p>
       </form>
     </section>
+    <section class="card" id="adguard-card" aria-labelledby="adguard-title">
+      <h2 id="adguard-title">AdGuard Home</h2>
+      <p id="adguard-intro">Laat IP-adressen een naam krijgen uit het DNS-log van AdGuard Home. Laat het adres leeg om dit uit te zetten.</p>
+      <form id="adguard-form" novalidate>
+        <label for="adguard-url">Adres van AdGuard Home (bijvoorbeeld http://192.168.1.2:3000)</label>
+        <input id="adguard-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="adguard-connection adguard-status">
+        <label for="adguard-username">Gebruikersnaam (leeg als AdGuard Home geen login heeft)</label>
+        <input id="adguard-username" type="text" autocomplete="off" spellcheck="false">
+        <label for="adguard-password">Wachtwoord</label>
+        <input id="adguard-password" type="password" autocomplete="new-password">
+        <label id="adguard-clear-row" hidden><input id="adguard-clear" type="checkbox"> <span>Opgeslagen wachtwoord wissen</span></label>
+        <button id="adguard-save" type="submit">Opslaan en testen</button>
+        <p id="adguard-status" role="status"></p>
+      </form>
+      <p id="adguard-connection" role="status" aria-live="polite"></p>
+    </section>
     <section class="card" id="budget-settings-card" aria-labelledby="budget-settings-title">
       <h2 id="budget-settings-title">Databudget instellen</h2>
       <p id="budget-settings-intro">Volg je maandbundel. Zet de limiet op 0 om het budget uit te zetten.</p>
