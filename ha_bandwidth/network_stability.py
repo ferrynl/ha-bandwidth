@@ -167,13 +167,13 @@ def recommendations(targets, dns):
     return ["stable"]
 
 
-def measure_nextdns(profile, method, address=""):
+def measure_nextdns(profile, method, address, duration, origin):
     try:
-        result = subprocess.run([sys.executable, nextdns_probe.__file__, profile, method, address],
-                                capture_output=True, text=True, timeout=12, check=True)
+        result = subprocess.run([sys.executable, nextdns_probe.__file__, profile, method, address, str(duration), str(origin)],
+                                capture_output=True, text=True, timeout=duration + 14, check=True)
         return json.loads(result.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
-        failed = {"method": method, "sent": len(DNS_NAMES), "received": 0, "avg_ms": None, "max_ms": None}
+        failed = {"method": method, "sent": 3 * len(DNS_NAMES), "received": 0, "avg_ms": None, "max_ms": None}
         if address:
             failed["address"] = address
         return failed
@@ -182,13 +182,16 @@ def measure_nextdns(profile, method, address=""):
 def run_measurement(openwrt_url, seconds, profile="", ipv4=None, interval=1):
     router = router_target(openwrt_url)
     count = round(seconds / interval)
+    origin = time.monotonic()
     with ThreadPoolExecutor(max_workers=12) as pool:
         gateway = pool.submit(measure_ping, router, count, interval) if router else None
         pings = {name: pool.submit(measure_ping, address, count, interval) for name, address in INTERNET.items()}
         tcp = {name: pool.submit(measure_tcp, address) for name, address in INTERNET.items()}
         dns_result = pool.submit(measure_dns, seconds)
-        nextdns = [pool.submit(measure_nextdns, profile, method) for method in nextdns_probe.METHODS] if profile else []
-        nextdns += [pool.submit(measure_nextdns, "", method, address) for method, address in (ipv4 or {}).items()]
+        nextdns = [pool.submit(measure_nextdns, profile, method, "", seconds, origin)
+                   for method in nextdns_probe.METHODS] if profile else []
+        nextdns += [pool.submit(measure_nextdns, "", method, address, seconds, origin)
+                    for method, address in (ipv4 or {}).items()]
         targets = [{"id": "router", "address": router, "ping": gateway.result() if gateway else None}]
         targets.extend({"id": name, "address": address, "ping": pings[name].result(), "tcp": tcp[name].result()}
                        for name, address in INTERNET.items())

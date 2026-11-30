@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.4
+
+- De vier netwerkstabiliteitsgrafieken tonen ook NextDNS. Nieuwe tests bewaren tijdstippen, reactietijden en mislukte DNS-opvragen per protocol. Oude Google-meetpunten zijn verborgen.
+- Klik op een grafiek of op **Vergroten** om de grafiek in een groot venster te bekijken.
+
 ## 0.19.3
 
 - **Jittertest** meet gedurende ongeveer twee minuten vier pings per seconde naar de router en beide internetdoelen. Grafieken tonen de verschillen tussen opeenvolgende pings en vergelijken de gemiddelde jitter van tests met hetzelfde meetinterval.
