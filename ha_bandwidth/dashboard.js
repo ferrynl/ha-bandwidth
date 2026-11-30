@@ -3,6 +3,10 @@ export function mountDashboard(document, fetch, pageUrl, shared) {
 const locales = {nl: "nl-NL", en: "en-GB", es: "es-ES", de: "de-DE"};
 const translationColumn = {en: 0, es: 1, de: 2};
 const translations = new Map([
+  ["Vergroten",["Expand","Ampliar","Vergrößern"]],
+  ["Vertraging tijdens deze test",["Latency during this test","Latencia durante esta prueba","Latenz während dieses Tests"]],
+  ["Verlies over tijd",["Loss over time","Pérdidas a lo largo del tiempo","Verluste im Zeitverlauf"]],
+  ["Router, Cloudflare en Quad9 tonen ping. NextDNS toont DNS-reactietijd en mislukte DNS-opvragen.",["Router, Cloudflare and Quad9 show ping. NextDNS shows DNS response times and failed DNS requests.","Router, Cloudflare y Quad9 muestran el ping. NextDNS muestra la latencia DNS y las consultas fallidas.","Router, Cloudflare und Quad9 zeigen Ping. NextDNS zeigt DNS-Antwortzeiten und fehlgeschlagene Anfragen."]],
   ["Jittertest · ca. 2 minuten",["Jitter test · about 2 minutes","Prueba de fluctuación · unos 2 minutos","Jitter-Test · ca. 2 Minuten"]],
   ["Jitter tijdens deze test",["Jitter during this test","Fluctuación durante esta prueba","Jitter während dieses Tests"]],
   ["Gemiddelde jitter over tijd",["Average jitter over time","Fluctuación media a lo largo del tiempo","Durchschnittlicher Jitter im Zeitverlauf"]],
@@ -1287,12 +1291,20 @@ const nextdnsInput = el("stability-nextdns");
 const ipv4Inputs = {
   ipv4_primary: el("stability-ipv4-primary"), ipv4_secondary: el("stability-ipv4-secondary"),
 };
-const stabilityNames = {router: t("Router of gateway"), cloudflare: "Cloudflare", quad9: "Quad9", google: "Google"};
-const stabilityColors = {router: "#65e1ad", cloudflare: "#76bbff", quad9: "#f4be68", google: "#c9a4f1"};
+const stabilityNames = {router: t("Router of gateway"), cloudflare: "Cloudflare", quad9: "Quad9"};
+const stabilityColors = {
+  router: "#65e1ad", cloudflare: "#76bbff", quad9: "#f4be68",
+  doh: "#ce9bff", dot: "#ff96c1", ipv4_primary: "#ff8e76", ipv4_secondary: "#9ad8ef",
+  ipv6_primary: "#cae578", ipv6_secondary: "#f4dad0",
+};
 const nextdnsNames = {
   doh: "DNS-over-HTTPS", dot: "DNS-over-TLS", ipv6_primary: "IPv6 · 1", ipv6_secondary: "IPv6 · 2",
   ipv4_primary: "IPv4", ipv4_secondary: "IPv4",
 };
+const dnsChartNames = {doh: "DoH", dot: "DoT", ipv4_primary: "IPv4 1", ipv4_secondary: "IPv4 2",
+  ipv6_primary: "IPv6 1", ipv6_secondary: "IPv6 2"};
+const stabilityLabel = id => stabilityNames[id] ?? "NextDNS " + dnsChartNames[id];
+const visibleTargets = run => run?.targets?.filter(target => Object.hasOwn(stabilityNames, target.id)) ?? [];
 const milliseconds = value => value == null ? "—" : t("{value} ms", {value: format.format(value)});
 const percent = value => value == null ? "—" : t("{value}%", {value: format.format(value)});
 
@@ -1302,7 +1314,7 @@ function renderCurrentStability(run) {
   el("stability-current-time").textContent = last;
   const advice = run?.advice ?? [];
   const local = run?.targets?.find(target => target.id === "router")?.ping;
-  const wan = run?.targets?.filter(target => target.id !== "router") ?? [];
+  const wan = visibleTargets(run).filter(target => target.id !== "router");
   const internetDetails = wan.map(target => stabilityNames[target.id] + " " + percent(target.ping?.loss_pct)).join(" · ");
   const dns = run?.dns;
   const doh = run?.nextdns?.find(result => result.method === "doh");
@@ -1314,7 +1326,7 @@ function renderCurrentStability(run) {
   const cards = [
     ["Lokaal netwerk", local ? (local.received ? advice.includes("lan_unstable") ? attention : ok : unknown) : unknown,
       local ? t("{loss} verlies · {latency} gemiddeld", {loss: percent(local.loss_pct), latency: milliseconds(local.avg_ms)}) : ""],
-    ["Internet", !wan.length ? unknown : advice.includes("internet_unreachable") ? "Onbereikbaar"
+    ["Internet", wan.length < 2 ? unknown : advice.includes("internet_unreachable") ? "Onbereikbaar"
       : advice.some(code => ["one_target", "wan_unstable", "icmp_unavailable"].includes(code)) ? attention : ok, internetDetails],
     ["DNS via Home Assistant", !dns ? unknown : dns.received < dns.sent || advice.includes("dns_slow") ? attention : ok, answers(dns)],
   ];
@@ -1339,7 +1351,7 @@ function renderCurrentStability(run) {
   }));
 }
 
-function stabilityChart(id, heading, series, labels, unit, scale) {
+function stabilityChart(id, heading, series, labels, unit, scale, timeline) {
   const container = el(id);
   const available = series.filter(line => line.values.some(Number.isFinite));
   if (!available.length) {
@@ -1368,24 +1380,26 @@ function stabilityChart(id, heading, series, labels, unit, scale) {
   }
   const legend = document.createElement("div");
   legend.className = "stability-chart-key";
-  for (const {id: target, values} of available) {
+  for (const {id: target, values, offsets} of available) {
     const color = stabilityColors[target];
     let path = "";
     values.forEach((value, index) => {
       if (!Number.isFinite(value)) return;
-      const px = x(index), py = y(value);
+      const seconds = offsets?.[index] ?? index * (timeline?.interval ?? 1);
+      const px = timeline ? left + seconds / timeline.duration * (right - left) : x(index), py = y(value);
       path += (Number.isFinite(values[index - 1]) ? " L" : " M") + px + " " + py;
       if (values.length > 100 && (Number.isFinite(values[index - 1]) || Number.isFinite(values[index + 1]))) return;
       const point = svg("circle", {cx: px, cy: py, r: 2.5, fill: color});
       const tooltip = svg("title");
-      tooltip.textContent = stabilityNames[target] + " · " + labels[index] + " · " + unit(value);
+      const label = timeline ? format.format(seconds) + " s" : labels[index];
+      tooltip.textContent = stabilityLabel(target) + " · " + label + " · " + unit(value);
       point.append(tooltip);
       graph.append(point);
     });
     graph.prepend(svg("path", {d: path, fill: "none", stroke: color, "stroke-width": 1.6}));
     const key = document.createElement("span");
     key.style.setProperty("--series-color", color);
-    key.textContent = stabilityNames[target];
+    key.textContent = stabilityLabel(target);
     legend.append(key);
   }
   container.replaceChildren(graph, legend);
@@ -1393,20 +1407,26 @@ function stabilityChart(id, heading, series, labels, unit, scale) {
 
 function renderStabilityCharts(run) {
   const interval = run.sample_interval ?? 1;
-  const latency = run.targets.map(target => ({id: target.id, values: target.ping?.samples_ms ?? []}));
-  const count = Math.max(0, ...latency.map(line => line.values.length));
+  const ping = visibleTargets(run).map(target => ({id: target.id, values: target.ping?.samples_ms ?? []}));
+  const nextdns = (run.nextdns ?? []).filter(result => Object.hasOwn(dnsChartNames, result.method));
+  const dns = nextdns.map(result => ({id: result.method, values: (result.samples ?? []).map(point => point.ms),
+    offsets: (result.samples ?? []).map(point => point.elapsed_s)}));
+  const latency = [...ping, ...dns];
+  const count = Math.max(0, ...ping.map(line => line.values.length));
   const axisPeak = series => {
     const peak = Math.max(1, ...series.flatMap(line => line.values));
     const step = 10 ** Math.floor(Math.log10(peak));
     return Math.ceil(peak / step) * step;
   };
-  const offsets = Array.from({length: count}, (_, i) => format.format(i * interval) + " s");
-  stabilityChart("stability-latency-chart", "Ping tijdens deze test", latency,
-    offsets, milliseconds, axisPeak(latency));
-  const variations = latency.map(({id, values}) => ({id, values: values.map((value, index) =>
+  const duration = Math.max(interval, (count - 1) * interval, ...dns.flatMap(line => line.offsets));
+  const offsets = ["0 s", format.format(duration) + " s"];
+  const timeline = {interval, duration};
+  stabilityChart("stability-latency-chart", "Vertraging tijdens deze test", latency,
+    offsets, milliseconds, axisPeak(latency), timeline);
+  const variations = latency.map(({id, values, offsets: sampleOffsets}) => ({id, offsets: sampleOffsets, values: values.map((value, index) =>
     Number.isFinite(value) && Number.isFinite(values[index - 1]) ? Math.abs(value - values[index - 1]) : null)}));
   stabilityChart("stability-jitter-chart", "Jitter tijdens deze test", variations,
-    offsets, milliseconds, axisPeak(variations));
+    offsets, milliseconds, axisPeak(variations), timeline);
   if (count) {
     const note = document.createElement("small");
     note.textContent = t("Punten zonder antwoord blijven leeg in de pinggrafiek.");
@@ -1415,12 +1435,20 @@ function renderStabilityCharts(run) {
   const history = [...stabilityRuns].reverse();
   const loss = Object.keys(stabilityNames).map(id => ({id, values: history.map(entry =>
     entry.targets.find(target => target.id === id)?.ping?.loss_pct ?? null)}));
+  function dnsHistory(entries, extract) {
+    return Object.keys(dnsChartNames).map(id => ({id, values: entries.map(entry => {
+      const result = entry.nextdns?.find(item => item.method === id);
+      return result ? (extract(result, entry) ?? null) : null;
+    })}));
+  }
+  loss.push(...dnsHistory(history, result => result.sent > 0 ? (result.sent - result.received) * 100 / result.sent : null));
   const time = new Intl.DateTimeFormat(locale, {dateStyle: "short", timeStyle: "short"});
-  stabilityChart("stability-loss-chart", "Pakketverlies over tijd", loss,
+  stabilityChart("stability-loss-chart", "Verlies over tijd", loss,
     history.map(entry => time.format(new Date(entry.started_at))), percent, 100);
   const comparable = history.filter(entry => (entry.sample_interval ?? 1) === interval);
   const jitterHistory = Object.keys(stabilityNames).map(id => ({id, values: comparable.map(entry =>
     entry.targets.find(target => target.id === id)?.ping?.jitter_ms ?? null)}));
+  jitterHistory.push(...dnsHistory(comparable, (result, entry) => entry.mode === run.mode ? result.jitter_ms : null));
   stabilityChart("stability-jitter-history", "Gemiddelde jitter over tijd", jitterHistory,
     comparable.map(entry => time.format(new Date(entry.started_at))), milliseconds, axisPeak(jitterHistory));
   el("stability-jitter-history-note").textContent = t("Meetinterval voor deze vergelijking: {interval} s.",
@@ -1432,7 +1460,7 @@ function renderStability() {
   el("stability-results").hidden = !run;
   if (!run) return;
   const duration = milliseconds;
-  const rows = run.targets.map(({id, address, ping, tcp}) => {
+  const rows = visibleTargets(run).map(({id, address, ping, tcp}) => {
     const row = document.createElement("tr");
     const label = document.createElement("th");
     label.scope = "row";
@@ -1452,7 +1480,9 @@ function renderStability() {
     return row;
   });
   el("stability-rows").replaceChildren(...rows);
-  el("stability-advice").replaceChildren(...run.advice.map(code => {
+  const legacyWan = run.targets.some(target => !Object.hasOwn(stabilityNames, target.id));
+  el("stability-advice").replaceChildren(...run.advice.filter(code => !legacyWan ||
+    !["one_target", "wan_unstable", "icmp_unavailable", "internet_unreachable"].includes(code)).map(code => {
     const item = document.createElement("li");
     item.textContent = stabilityAdvice[code] ? t(stabilityAdvice[code]) : code;
     return item;
@@ -1462,6 +1492,7 @@ function renderStability() {
     received: dns.received, sent: dns.sent, average: duration(dns.avg_ms), peak: duration(dns.max_ms),
   });
   renderStabilityCharts(run);
+  if (expandedChart.open) copyExpandedChart();
   const nextdns = run.nextdns ?? [];
   el("stability-nextdns-results").hidden = !nextdns.length;
   const ipv6 = nextdns.filter(result => result.method.startsWith("ipv6_"));
@@ -1480,6 +1511,24 @@ function renderStability() {
 }
 
 stabilityHistory.addEventListener("change", renderStability);
+const expandedChart = el("stability-chart-dialog");
+let chartTrigger;
+
+function copyExpandedChart() {
+  const source = el(chartTrigger.dataset.expandChart);
+  el("stability-chart-title").textContent = chartTrigger.closest("figure").querySelector("figcaption").textContent;
+  el("stability-chart-content").replaceChildren(...Array.from(source.childNodes, node => node.cloneNode(true)));
+}
+
+for (const button of document.querySelectorAll("[data-expand-chart]")) {
+  button.closest("figure").addEventListener("click", () => {
+    chartTrigger = button;
+    copyExpandedChart();
+    if (!expandedChart.open) expandedChart.showModal();
+  });
+}
+el("stability-chart-close").addEventListener("click", () => expandedChart.close());
+expandedChart.addEventListener("close", () => chartTrigger?.focus());
 renderCurrentStability(null);
 
 function syncNextdnsSettings(data, saved = false) {

@@ -94,12 +94,17 @@
       <h3>Advies op basis van de meting</h3>
       <ul id="stability-advice"></ul>
       <div class="stability-charts">
-        <figure><figcaption>Ping tijdens deze test</figcaption><div id="stability-latency-chart"></div></figure>
-        <figure><figcaption>Jitter tijdens deze test</figcaption><div id="stability-jitter-chart"></div></figure>
-        <figure><figcaption>Pakketverlies over tijd</figcaption><div id="stability-loss-chart"></div></figure>
-        <figure><figcaption>Gemiddelde jitter over tijd</figcaption><div id="stability-jitter-history"></div>
+        <figure><figcaption>Vertraging tijdens deze test</figcaption><button type="button" data-expand-chart="stability-latency-chart">Vergroten</button><div id="stability-latency-chart"></div></figure>
+        <figure><figcaption>Jitter tijdens deze test</figcaption><button type="button" data-expand-chart="stability-jitter-chart">Vergroten</button><div id="stability-jitter-chart"></div></figure>
+        <figure><figcaption>Verlies over tijd</figcaption><button type="button" data-expand-chart="stability-loss-chart">Vergroten</button><div id="stability-loss-chart"></div></figure>
+        <figure><figcaption>Gemiddelde jitter over tijd</figcaption><button type="button" data-expand-chart="stability-jitter-history">Vergroten</button><div id="stability-jitter-history"></div>
           <small id="stability-jitter-history-note"></small></figure>
       </div>
+      <p>Router, Cloudflare en Quad9 tonen ping. NextDNS toont DNS-reactietijd en mislukte DNS-opvragen.</p>
+      <dialog id="stability-chart-dialog" aria-labelledby="stability-chart-title">
+        <div class="section-head"><h3 id="stability-chart-title"></h3><button type="button" id="stability-chart-close">Sluiten</button></div>
+        <div id="stability-chart-content"></div>
+      </dialog>
       <h3>Meetresultaten</h3>
       <div class="table-scroll"><table>
         <thead><tr><th scope="col">Doel</th><th scope="col">Antwoorden</th><th scope="col">Pakketverlies</th><th scope="col">Langste uitvalreeks</th><th scope="col">Gemiddeld</th><th scope="col">P95 ping</th><th scope="col">Piek</th><th scope="col">Jitter</th><th scope="col">P95 jitter</th><th scope="col">TCP 443 bij start</th></tr></thead>

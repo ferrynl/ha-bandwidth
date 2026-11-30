@@ -90,31 +90,43 @@ def exchange(method, host, profile, query):
         return connection.recv(4096)
 
 
-def probe(profile, method, address=""):
+def probe(profile, method, address="", duration=0, origin=None):
     host = address if method in IPV4_RANGES else endpoints(profile)[method]
-    samples = []
-    for name in DNS_NAMES:
-        query = dns_query(name)
-        started = time.monotonic()
-        try:
-            answer = exchange(method, host, profile, query)
-            if answer_ok(query, answer):
-                samples.append((time.monotonic() - started) * 1000)
-        except (OSError, http.client.HTTPException):
-            continue
-    result = {"method": method, "sent": len(DNS_NAMES), "received": len(samples),
+    origin = time.monotonic() if origin is None else origin
+    points = []
+    for round_index in range(3 if duration else 1):
+        delay = origin + duration * round_index / 3 - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+        for name in DNS_NAMES:
+            query = dns_query(name)
+            started = time.monotonic()
+            latency = None
+            try:
+                answer = exchange(method, host, profile, query)
+                if answer_ok(query, answer):
+                    latency = round((time.monotonic() - started) * 1000, 1)
+            except (OSError, http.client.HTTPException):
+                pass
+            points.append({"elapsed_s": round(started - origin, 3), "ms": latency})
+    values = [point["ms"] for point in points]
+    samples = [value for value in values if value is not None]
+    differences = [abs(current - previous) for previous, current in zip(values, values[1:])
+                   if previous is not None and current is not None]
+    result = {"method": method, "sent": len(points), "received": len(samples), "samples": points,
               "avg_ms": round(mean(samples), 1) if samples else None,
-              "max_ms": round(max(samples), 1) if samples else None}
+              "max_ms": round(max(samples), 1) if samples else None,
+              "jitter_ms": round(mean(differences), 1) if differences else None}
     if address:
         result["address"] = address
     return result
 
 
 if __name__ == "__main__":
-    profile, method, address = sys.argv[1:]
+    profile, method, address, duration, origin = sys.argv[1:]
     if method in IPV4_RANGES:
         if not ipv4_address(method, address) or ipv4_address(method, address) != address:
             sys.exit(2)
     elif method not in METHODS or not profile or profile_id(profile) != profile or address:
         sys.exit(2)
-    print(json.dumps(probe(profile, method, address)))
+    print(json.dumps(probe(profile, method, address, int(duration), float(origin))))

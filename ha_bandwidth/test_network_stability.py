@@ -76,7 +76,7 @@ class NetworkStabilityTest(unittest.TestCase):
               patch.object(stability, "measure_ping", return_value=ping),
               patch.object(stability, "measure_tcp", return_value=True),
               patch.object(stability, "measure_dns", return_value=lookup),
-              patch.object(stability, "measure_nextdns", side_effect=lambda _profile, method, address:
+              patch.object(stability, "measure_nextdns", side_effect=lambda _profile, method, address, _duration, _origin:
                            {**lookup, "method": method, "address": address}) as probe):
             result = stability.run_measurement("", 15, ipv4=ipv4)
         self.assertEqual(probe.call_count, 2)
@@ -89,11 +89,24 @@ class NetworkStabilityTest(unittest.TestCase):
               patch.object(stability, "measure_ping", return_value=ping),
               patch.object(stability, "measure_tcp", return_value=True),
               patch.object(stability, "measure_dns", return_value={**lookup, "received": 1}),
-              patch.object(stability, "measure_nextdns", side_effect=lambda _profile, method: {**lookup, "method": method}) as probe):
+              patch.object(stability, "measure_nextdns", side_effect=lambda _profile, method, *_args:
+                           {**lookup, "method": method}) as probe):
             result = stability.run_measurement("", 15, "ab12cd")
         self.assertEqual(probe.call_count, 4)
         self.assertEqual([target["id"] for target in result["targets"]], ["router", "cloudflare", "quad9"])
         self.assertEqual(result["advice"], ["dns_failed", "nextdns_system"])
+
+    def test_nextdns_records_timed_samples_and_preserves_failed_queries(self):
+        monotonic = iter([0, 0.1, 0.2, 0.3, 4, 4.1, 4.2, 4.3, 4.45, 8, 8.1, 8.2, 8.3, 8.4])
+        with (patch.object(nextdns_probe.time, "monotonic", side_effect=lambda: next(monotonic)),
+              patch.object(nextdns_probe, "exchange", side_effect=[b"ok", OSError(), b"ok", b"ok", b"ok", b"ok"]),
+              patch.object(nextdns_probe, "answer_ok", return_value=True)):
+            report = nextdns_probe.probe("", "ipv4_primary", "45.90.28.101", 12, origin=0)
+        self.assertEqual(report["sent"], 6)
+        self.assertEqual(report["received"], 5)
+        self.assertIsNone(report["samples"][1]["ms"])
+        self.assertEqual(report["samples"][-1]["elapsed_s"], 8.3)
+        self.assertEqual(report["jitter_ms"], 33.3)
 
     def test_ping_with_no_answers_is_different_from_probe_failure(self):
         with patch.object(stability.subprocess, "run") as run:

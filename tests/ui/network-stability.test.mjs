@@ -13,14 +13,15 @@ test("network stability shows the latest status, graphs and NextDNS results", as
     targets: [{id: "router", address: "192.168.1.1", ping},
       {id: "quad9", address: "9.9.9.9", ping: {...ping, loss_pct: 0}, tcp: true}],
     dns: lookup, advice: ["lan_unstable"],
-    nextdns: [{method: "doh", ...lookup}, {method: "dot", ...lookup},
+    nextdns: [{method: "doh", ...lookup, jitter_ms: 2, samples: [{elapsed_s: 0.15, ms: 25}, {elapsed_s: 0.5, ms: 27}]}, {method: "dot", ...lookup},
       {method: "ipv6_primary", ...lookup, received: 0}, {method: "ipv6_secondary", ...lookup, received: 0},
       ...Object.entries(ipv4).map(([method, address]) => ({method, address, ...lookup}))],
   };
   const historical = {
     ...current, started_at: new Date(Date.now() - 3600000).toISOString(),
     sample_interval: 1,
-    targets: [{id: "router", ping: {...ping, samples_ms: undefined, loss_pct: 0}}],
+    targets: [{id: "router", ping: {...ping, samples_ms: undefined, loss_pct: 0}},
+      {id: "google", address: "8.8.8.8", ping}],
     advice: ["stable"], nextdns: [],
   };
   let active = {mode: "quick"};
@@ -40,12 +41,21 @@ test("network stability shows the latest status, graphs and NextDNS results", as
   assert.equal(get("stability-start").disabled, false);
   assert.match(get("stability-overview").textContent, /Local networkNeeds attention/);
   assert.match(get("stability-advice").textContent, /switch port/);
-  assert.equal(get("stability-latency-chart").querySelectorAll("circle").length, 6);
-  assert.equal(get("stability-jitter-chart").querySelectorAll("circle").length, 2);
+  assert.equal(get("stability-latency-chart").querySelectorAll("circle").length, 8);
+  assert.equal(get("stability-jitter-chart").querySelectorAll("circle").length, 3);
   assert.match(get("stability-jitter-chart").textContent, /0\.75 s/);
-  assert.equal(get("stability-jitter-history").querySelectorAll("circle").length, 2);
+  assert.equal(get("stability-jitter-history").querySelectorAll("circle").length, 3);
   assert.match(get("stability-jitter-history-note").textContent, /0\.25 s/);
-  assert.equal(get("stability-loss-chart").querySelectorAll("circle").length, 3);
+  assert.equal(get("stability-loss-chart").querySelectorAll("circle").length, 9);
+  for (const id of ["stability-latency-chart", "stability-jitter-chart", "stability-jitter-history", "stability-loss-chart"]) {
+    assert.match(get(id).textContent, /NextDNS DoH/);
+    assert.doesNotMatch(get(id).textContent, /Google/);
+    get(id).querySelector("svg").dispatchEvent(new window.MouseEvent("click", {bubbles: true}));
+    assert.equal(get("stability-chart-dialog").open, true);
+    assert.match(get("stability-chart-content").textContent, /NextDNS DoH/);
+    get("stability-chart-close").click();
+    assert.equal(get("stability-chart-dialog").open, false);
+  }
   assert.equal(get("stability-nextdns-rows").children.length, 6);
   assert.match(get("stability-nextdns-rows").textContent, /45\.90\.28\.101/);
   assert.match(get("stability-nextdns-rows").textContent, /45\.90\.30\.101/);
@@ -58,6 +68,7 @@ test("network stability shows the latest status, graphs and NextDNS results", as
   assert.match(get("stability-latency-chart").textContent, /Start a new test/);
   assert.match(get("stability-overview").textContent, /Local networkNeeds attention/);
   assert.equal(get("stability-nextdns-results").hidden, true);
+  assert.doesNotMatch(get("stability-rows").textContent, /8\.8\.8\.8/);
 
   get("stability-nextdns").value = "012abc";
   await submit(window, get("stability-nextdns-form"));
