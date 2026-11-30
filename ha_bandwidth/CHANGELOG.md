@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1
+
+- Het NextDNS-profiel en andere dashboardinstellingen kunnen nu ook worden opgeslagen als de Home Assistant-proxy het verzoek in delen doorstuurt.
+
 ## 0.19.0
 
 - **Netwerkstabiliteit** toont nu de laatste status van lokaal netwerk, internet en DNS, een pinggrafiek per test en pakketverlies over eerdere metingen. Actuele metingen worden vernieuwd zolang het tabblad zichtbaar is.
