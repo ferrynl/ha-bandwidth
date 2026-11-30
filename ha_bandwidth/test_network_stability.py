@@ -22,8 +22,22 @@ class NetworkStabilityTest(unittest.TestCase):
         with patch.object(stability.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, output)):
             ping = stability.measure_ping("1.1.1.1", 4)
         self.assertEqual(ping, {"sent": 4, "received": 3, "loss_pct": 25,
-                                "avg_ms": 17.33, "max_ms": 30, "jitter_ms": 4,
+                                "avg_ms": 17.33, "max_ms": 30, "p95_ms": 30, "jitter_ms": 4,
+                                "jitter_p95_ms": 4, "max_loss_burst": 1,
                                 "samples_ms": [9, 13, None, 30]})
+
+    def test_subsecond_ping_deadline_and_burst_with_missing_replies(self):
+        output = """64 bytes from 1.1.1.1: icmp_seq=1 ttl=60 time=10.0 ms
+64 bytes from 1.1.1.1: icmp_seq=2 ttl=60 time=12.0 ms
+64 bytes from 1.1.1.1: icmp_seq=5 ttl=60 time=72.0 ms
+7 packets transmitted, 3 received
+"""
+        with patch.object(stability.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, output)) as run:
+            ping = stability.measure_ping("1.1.1.1", 7, 0.25)
+        self.assertEqual(run.call_args.args[0][4:6], ["-i", "0.25"])
+        self.assertEqual(ping["max_loss_burst"], 2)
+        self.assertEqual(ping["jitter_p95_ms"], 2)
+        self.assertEqual(stability.percentile_95(list(range(1, 101))), 95)
 
     def test_iputils_samples_start_at_one(self):
         output = "64 bytes from 1.1.1.1: icmp_seq=1 ttl=60 time=1.5 ms\n2 packets transmitted, 1 received"
@@ -120,9 +134,10 @@ class NetworkStabilityTest(unittest.TestCase):
         release = threading.Event()
         result = {"advice": ["stable"], "targets": [], "dns": {}}
 
-        def measure(_url, count, _profile, _ipv4):
+        def measure(_url, count, _profile, _ipv4, interval):
             release.wait(2)
             self.assertEqual(count, 60)
+            self.assertEqual(interval, 1)
             return result
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(stability, "run_measurement", side_effect=measure):

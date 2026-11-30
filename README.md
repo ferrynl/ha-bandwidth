@@ -35,6 +35,8 @@ Op **Apparaten** verbindt het diagram internet, OpenWrt en de apparaten die de r
 
 ## Netwerkstabiliteit
 
+Kies **Jittertest** om gedurende ongeveer twee minuten vier pings per seconde naar de router en beide internetdoelen te sturen. De app berekent jitter als de absolute verandering in pingtijd tussen twee opeenvolgende antwoorden. Bij gemiste pings blijft er een gat in de grafiek. De historiegrafiek vergelijkt alleen testen met hetzelfde meetinterval. In de tabel staan ook P95 van ping en jitter en de langste reeks gemiste pings.
+
 Open **Netwerkstabiliteit** in het dashboard. Zolang dit tabblad zichtbaar is, vernieuwt de app metingen ouder dan vijf minuten. Je kunt ook zelf een snelle test of een uitgebreide meting van ongeveer één minuut starten. De test meet vanaf Home Assistant naar het LAN-adres van OpenWrt of de IPv4-standaardgateway en naar Cloudflare en Quad9. De grafieken tonen ping per seconde tijdens de test en pakketverlies voor bewaarde testmomenten. In de tabel staan ook de gemiddelde vertraging, piek, jitter en een TCP-controle op poort 443.
 
 Gebruik **NextDNS instellen** om je profiel-ID op te slaan. De app test je profiel rechtstreeks via DNS-over-HTTPS, DNS-over-TLS en de twee profielspecifieke IPv6-adressen. Vul ook de IPv4-adressen van NextDNS in om gewone DNS via UDP-poort 53 per adres te testen. De test van de actieve resolver van Home Assistant gebruikt dezelfde domeinnamen en verschijnt apart, zodat je de routes kunt vergelijken. Een mislukte IPv6-test kan betekenen dat de Home Assistant-host geen IPv6-route heeft.

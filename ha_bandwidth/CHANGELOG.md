@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.3
+
+- **Jittertest** meet gedurende ongeveer twee minuten vier pings per seconde naar de router en beide internetdoelen. Grafieken tonen de verschillen tussen opeenvolgende pings en vergelijken de gemiddelde jitter van tests met hetzelfde meetinterval.
+- De resultaattabel toont nu P95 voor ping en jitter, plus de langste reeks gemiste pings.
+
 ## 0.19.2
 
 - Voeg maximaal twee NextDNS IPv4-adressen toe via **NextDNS instellen**. Beide worden vanaf Home Assistant afzonderlijk getest op gewone DNS via UDP-poort 53.

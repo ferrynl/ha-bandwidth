@@ -63,6 +63,7 @@
       <select id="stability-mode">
         <option value="quick">Snelle test · ca. 15–30 seconden</option>
         <option value="extended">Uitgebreide test · ca. 1 minuut</option>
+        <option value="jitter">Jittertest · ca. 2 minuten</option>
       </select>
       <button id="stability-start" type="submit">Start netwerktest</button>
     </form>
@@ -94,11 +95,14 @@
       <ul id="stability-advice"></ul>
       <div class="stability-charts">
         <figure><figcaption>Ping tijdens deze test</figcaption><div id="stability-latency-chart"></div></figure>
+        <figure><figcaption>Jitter tijdens deze test</figcaption><div id="stability-jitter-chart"></div></figure>
         <figure><figcaption>Pakketverlies over tijd</figcaption><div id="stability-loss-chart"></div></figure>
+        <figure><figcaption>Gemiddelde jitter over tijd</figcaption><div id="stability-jitter-history"></div>
+          <small id="stability-jitter-history-note"></small></figure>
       </div>
       <h3>Meetresultaten</h3>
       <div class="table-scroll"><table>
-        <thead><tr><th scope="col">Doel</th><th scope="col">Antwoorden</th><th scope="col">Pakketverlies</th><th scope="col">Gemiddeld</th><th scope="col">Piek</th><th scope="col">Jitter</th><th scope="col">TCP 443 bij start</th></tr></thead>
+        <thead><tr><th scope="col">Doel</th><th scope="col">Antwoorden</th><th scope="col">Pakketverlies</th><th scope="col">Langste uitvalreeks</th><th scope="col">Gemiddeld</th><th scope="col">P95 ping</th><th scope="col">Piek</th><th scope="col">Jitter</th><th scope="col">P95 jitter</th><th scope="col">TCP 443 bij start</th></tr></thead>
         <tbody id="stability-rows"></tbody>
       </table></div>
       <p id="stability-dns"></p>
@@ -111,6 +115,7 @@
         <p id="stability-ipv6-note" hidden>Beide IPv6-adressen gaven geen antwoord. Gebruik je NextDNS via IPv6, controleer dan de IPv6-route vanaf Home Assistant en uitgaand DNS-verkeer op poort 53.</p>
       </section>
       <p>Jitter is het gemiddelde verschil in vertraging tussen opeenvolgende pingantwoorden.</p>
+      <p>P95 laat de waarde zien waar 95% van de meetpunten op of onder blijft. De uitvalreeks telt gemiste pings achter elkaar.</p>
     </div>
   </section>
   <section class="card live-panel" id="live-panel" hidden aria-label="Live netwerkverkeer">

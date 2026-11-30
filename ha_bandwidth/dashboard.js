@@ -3,6 +3,14 @@ export function mountDashboard(document, fetch, pageUrl, shared) {
 const locales = {nl: "nl-NL", en: "en-GB", es: "es-ES", de: "de-DE"};
 const translationColumn = {en: 0, es: 1, de: 2};
 const translations = new Map([
+  ["Jittertest · ca. 2 minuten",["Jitter test · about 2 minutes","Prueba de fluctuación · unos 2 minutos","Jitter-Test · ca. 2 Minuten"]],
+  ["Jitter tijdens deze test",["Jitter during this test","Fluctuación durante esta prueba","Jitter während dieses Tests"]],
+  ["Gemiddelde jitter over tijd",["Average jitter over time","Fluctuación media a lo largo del tiempo","Durchschnittlicher Jitter im Zeitverlauf"]],
+  ["Meetinterval voor deze vergelijking: {interval} s.",["Sampling interval for this comparison: {interval} s.","Intervalo de muestreo para esta comparación: {interval} s.","Messintervall für diesen Vergleich: {interval} s."]],
+  ["Langste uitvalreeks",["Longest run of lost pings","Mayor racha de pings perdidos","Längste Folge verlorener Pings"]],
+  ["P95 ping",["P95 ping","Ping P95","P95 Ping"]],
+  ["P95 jitter",["P95 jitter","Fluctuación P95","P95 Jitter"]],
+  ["P95 laat de waarde zien waar 95% van de meetpunten op of onder blijft. De uitvalreeks telt gemiste pings achter elkaar.",["P95 is the value that 95% of measurements are at or below. The longest run counts consecutive missed pings.","P95 es el valor que no supera el 95 % de las mediciones. La racha cuenta los pings perdidos consecutivos.","Bei oder unter P95 liegen 95 % der Messwerte. Die Verlustserie zählt aufeinanderfolgende ausgefallene Pings."]],
   ["IPv4 DNS-server 1",["IPv4 DNS server 1","Servidor DNS IPv4 1","IPv4-DNS-Server 1"]],
   ["IPv4 DNS-server 2",["IPv4 DNS server 2","Servidor DNS IPv4 2","IPv4-DNS-Server 2"]],
   ["Vul de IPv4-adressen uit je NextDNS-configuratie in om per server gewone DNS via UDP-poort 53 te testen.",["Enter the IPv4 addresses from your NextDNS setup to test plain DNS over UDP port 53 on each server.","Introduce las direcciones IPv4 de NextDNS para probar el DNS normal mediante el puerto UDP 53 de cada servidor.","Gib die IPv4-Adressen aus deiner NextDNS-Konfiguration ein, um klassisches DNS über UDP-Port 53 je Server zu testen."]],
@@ -1367,6 +1375,7 @@ function stabilityChart(id, heading, series, labels, unit, scale) {
       if (!Number.isFinite(value)) return;
       const px = x(index), py = y(value);
       path += (Number.isFinite(values[index - 1]) ? " L" : " M") + px + " " + py;
+      if (values.length > 100 && (Number.isFinite(values[index - 1]) || Number.isFinite(values[index + 1]))) return;
       const point = svg("circle", {cx: px, cy: py, r: 2.5, fill: color});
       const tooltip = svg("title");
       tooltip.textContent = stabilityNames[target] + " · " + labels[index] + " · " + unit(value);
@@ -1383,11 +1392,21 @@ function stabilityChart(id, heading, series, labels, unit, scale) {
 }
 
 function renderStabilityCharts(run) {
+  const interval = run.sample_interval ?? 1;
   const latency = run.targets.map(target => ({id: target.id, values: target.ping?.samples_ms ?? []}));
   const count = Math.max(0, ...latency.map(line => line.values.length));
-  const peak = Math.max(10, Math.ceil(Math.max(0, ...latency.flatMap(line => line.values)) / 10) * 10);
+  const axisPeak = series => {
+    const peak = Math.max(1, ...series.flatMap(line => line.values));
+    const step = 10 ** Math.floor(Math.log10(peak));
+    return Math.ceil(peak / step) * step;
+  };
+  const offsets = Array.from({length: count}, (_, i) => format.format(i * interval) + " s");
   stabilityChart("stability-latency-chart", "Ping tijdens deze test", latency,
-    Array.from({length: count}, (_, i) => i + " s"), milliseconds, peak);
+    offsets, milliseconds, axisPeak(latency));
+  const variations = latency.map(({id, values}) => ({id, values: values.map((value, index) =>
+    Number.isFinite(value) && Number.isFinite(values[index - 1]) ? Math.abs(value - values[index - 1]) : null)}));
+  stabilityChart("stability-jitter-chart", "Jitter tijdens deze test", variations,
+    offsets, milliseconds, axisPeak(variations));
   if (count) {
     const note = document.createElement("small");
     note.textContent = t("Punten zonder antwoord blijven leeg in de pinggrafiek.");
@@ -1399,6 +1418,13 @@ function renderStabilityCharts(run) {
   const time = new Intl.DateTimeFormat(locale, {dateStyle: "short", timeStyle: "short"});
   stabilityChart("stability-loss-chart", "Pakketverlies over tijd", loss,
     history.map(entry => time.format(new Date(entry.started_at))), percent, 100);
+  const comparable = history.filter(entry => (entry.sample_interval ?? 1) === interval);
+  const jitterHistory = Object.keys(stabilityNames).map(id => ({id, values: comparable.map(entry =>
+    entry.targets.find(target => target.id === id)?.ping?.jitter_ms ?? null)}));
+  stabilityChart("stability-jitter-history", "Gemiddelde jitter over tijd", jitterHistory,
+    comparable.map(entry => time.format(new Date(entry.started_at))), milliseconds, axisPeak(jitterHistory));
+  el("stability-jitter-history-note").textContent = t("Meetinterval voor deze vergelijking: {interval} s.",
+    {interval: format.format(interval)});
 }
 
 function renderStability() {
@@ -1415,7 +1441,8 @@ function renderStability() {
     for (const value of [
       ping ? ping.received + "/" + ping.sent : "—",
       ping ? t("{value}%", {value: format.format(ping.loss_pct)}) : "—",
-      duration(ping?.avg_ms), duration(ping?.max_ms), duration(ping?.jitter_ms),
+      ping?.max_loss_burst ?? "-", duration(ping?.avg_ms), duration(ping?.p95_ms), duration(ping?.max_ms),
+      duration(ping?.jitter_ms), duration(ping?.jitter_p95_ms),
       tcp === undefined ? "—" : t(tcp ? "Bereikbaar" : "Geen TCP-verbinding"),
     ]) {
       const cell = document.createElement("td");

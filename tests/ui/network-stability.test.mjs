@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import {mountPage, submit, wait} from "./helper.mjs";
 
 test("network stability shows the latest status, graphs and NextDNS results", async () => {
-  const ping = {sent: 3, received: 2, loss_pct: 33.3, avg_ms: 5, max_ms: 8, jitter_ms: null, samples_ms: [2, null, 8]};
+  const ping = {sent: 4, received: 3, loss_pct: 25, avg_ms: 5, max_ms: 8, p95_ms: 8, jitter_ms: 2,
+    jitter_p95_ms: 2, max_loss_burst: 1, samples_ms: [2, 4, null, 8]};
   const lookup = {sent: 2, received: 2, avg_ms: 24, max_ms: 26};
   const ipv4 = {ipv4_primary: "45.90.28.101", ipv4_secondary: "45.90.30.101"};
   const current = {
     started_at: new Date().toISOString(), finished_at: new Date().toISOString(),
+    sample_interval: 0.25,
     targets: [{id: "router", address: "192.168.1.1", ping},
       {id: "quad9", address: "9.9.9.9", ping: {...ping, loss_pct: 0}, tcp: true}],
     dns: lookup, advice: ["lan_unstable"],
@@ -17,6 +19,7 @@ test("network stability shows the latest status, graphs and NextDNS results", as
   };
   const historical = {
     ...current, started_at: new Date(Date.now() - 3600000).toISOString(),
+    sample_interval: 1,
     targets: [{id: "router", ping: {...ping, samples_ms: undefined, loss_pct: 0}}],
     advice: ["stable"], nextdns: [],
   };
@@ -37,7 +40,11 @@ test("network stability shows the latest status, graphs and NextDNS results", as
   assert.equal(get("stability-start").disabled, false);
   assert.match(get("stability-overview").textContent, /Local networkNeeds attention/);
   assert.match(get("stability-advice").textContent, /switch port/);
-  assert.equal(get("stability-latency-chart").querySelectorAll("circle").length, 4);
+  assert.equal(get("stability-latency-chart").querySelectorAll("circle").length, 6);
+  assert.equal(get("stability-jitter-chart").querySelectorAll("circle").length, 2);
+  assert.match(get("stability-jitter-chart").textContent, /0\.75 s/);
+  assert.equal(get("stability-jitter-history").querySelectorAll("circle").length, 2);
+  assert.match(get("stability-jitter-history-note").textContent, /0\.25 s/);
   assert.equal(get("stability-loss-chart").querySelectorAll("circle").length, 3);
   assert.equal(get("stability-nextdns-rows").children.length, 6);
   assert.match(get("stability-nextdns-rows").textContent, /45\.90\.28\.101/);
