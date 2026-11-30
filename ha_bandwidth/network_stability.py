@@ -145,30 +145,34 @@ def recommendations(targets, dns):
     return ["stable"]
 
 
-def measure_nextdns(profile, method):
+def measure_nextdns(profile, method, address=""):
     try:
-        result = subprocess.run([sys.executable, nextdns_probe.__file__, profile, method],
+        result = subprocess.run([sys.executable, nextdns_probe.__file__, profile, method, address],
                                 capture_output=True, text=True, timeout=12, check=True)
         return json.loads(result.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
-        return {"method": method, "sent": len(DNS_NAMES), "received": 0, "avg_ms": None, "max_ms": None}
+        failed = {"method": method, "sent": len(DNS_NAMES), "received": 0, "avg_ms": None, "max_ms": None}
+        if address:
+            failed["address"] = address
+        return failed
 
 
-def run_measurement(openwrt_url, count, profile=""):
+def run_measurement(openwrt_url, count, profile="", ipv4=None):
     router = router_target(openwrt_url)
-    with ThreadPoolExecutor(max_workers=10) as pool:
+    with ThreadPoolExecutor(max_workers=12) as pool:
         gateway = pool.submit(measure_ping, router, count) if router else None
         pings = {name: pool.submit(measure_ping, address, count) for name, address in INTERNET.items()}
         tcp = {name: pool.submit(measure_tcp, address) for name, address in INTERNET.items()}
         dns_result = pool.submit(measure_dns, count)
         nextdns = [pool.submit(measure_nextdns, profile, method) for method in nextdns_probe.METHODS] if profile else []
+        nextdns += [pool.submit(measure_nextdns, "", method, address) for method, address in (ipv4 or {}).items()]
         targets = [{"id": "router", "address": router, "ping": gateway.result() if gateway else None}]
         targets.extend({"id": name, "address": address, "ping": pings[name].result(), "tcp": tcp[name].result()}
                        for name, address in INTERNET.items())
         dns = dns_result.result()
         protocols = [future.result() for future in nextdns]
     advice = recommendations(targets, dns)
-    if protocols:
+    if profile:
         doh, dot, *_ = protocols
         system_ok = dns["received"] == dns["sent"]
         doh_ok = doh["received"] == doh["sent"]
@@ -204,7 +208,7 @@ class NetworkStability:
         with self.lock:
             return {"active": self.active, "history": list(self.history), "error": self.error}
 
-    def start(self, mode, openwrt_url, profile=""):
+    def start(self, mode, openwrt_url, profile="", ipv4=None):
         with self.lock:
             if self.active:
                 return False
@@ -217,15 +221,15 @@ class NetworkStability:
                 if age < CURRENT_MAX_AGE:
                     return False
             run = {"mode": mode, "started_at": now()}
-            worker = threading.Thread(target=self._run, args=(run, openwrt_url, profile), daemon=True)
+            worker = threading.Thread(target=self._run, args=(run, openwrt_url, profile, ipv4), daemon=True)
             worker.start()
             self.active = run
             self.error = None
             return True
 
-    def _run(self, run, openwrt_url, profile):
+    def _run(self, run, openwrt_url, profile, ipv4):
         try:
-            result = run_measurement(openwrt_url, MODES[run["mode"]], profile)
+            result = run_measurement(openwrt_url, MODES[run["mode"]], profile, ipv4)
             entry = {**run, **result, "finished_at": now()}
             with self.lock:
                 self.history = [entry, *self.history[:HISTORY_LIMIT - 1]]

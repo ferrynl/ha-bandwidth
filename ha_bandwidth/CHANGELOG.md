@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.2
+
+- Voeg maximaal twee NextDNS IPv4-adressen toe via **NextDNS instellen**. Beide worden vanaf Home Assistant afzonderlijk getest op gewone DNS via UDP-poort 53.
+- Tijdens de netwerktest verschijnt een animatie met netwerkpakketjes. De app respecteert de systeeminstelling voor minder beweging.
+
 ## 0.19.1
 
 - Het NextDNS-profiel en andere dashboardinstellingen kunnen nu ook worden opgeslagen als de Home Assistant-proxy het verzoek in delen doorstuurt.

@@ -66,15 +66,25 @@
       </select>
       <button id="stability-start" type="submit">Start netwerktest</button>
     </form>
+    <div id="stability-animation" class="stability-animation" hidden aria-hidden="true">
+      <span class="stability-signal"><i></i><i></i><i></i><i></i></span>
+      <span class="stability-wave"><i></i><i></i><i></i></span>
+      <span class="stability-signal"><i></i><i></i><i></i><i></i></span>
+    </div>
     <p id="stability-status" role="status"></p>
     <details class="stability-settings">
       <summary>NextDNS instellen</summary>
       <form id="stability-nextdns-form" class="controls">
         <label for="stability-nextdns">NextDNS-profiel-ID</label>
         <input id="stability-nextdns" type="text" maxlength="6" pattern="[0-9a-fA-F]{6}" autocomplete="off" spellcheck="false">
+        <label for="stability-ipv4-primary">IPv4 DNS-server 1</label>
+        <input id="stability-ipv4-primary" type="text" maxlength="15" inputmode="decimal" autocomplete="off" spellcheck="false">
+        <label for="stability-ipv4-secondary">IPv4 DNS-server 2</label>
+        <input id="stability-ipv4-secondary" type="text" maxlength="15" inputmode="decimal" autocomplete="off" spellcheck="false">
         <button type="submit">Opslaan</button>
       </form>
       <p>Met een profiel-ID test de app NextDNS via HTTPS, TLS en beide IPv6-adressen. De DNS van Home Assistant wordt apart gemeten.</p>
+      <p>Vul de IPv4-adressen uit je NextDNS-configuratie in om per server gewone DNS via UDP-poort 53 te testen.</p>
       <p id="stability-nextdns-status" role="status"></p>
     </details>
     <div id="stability-results" hidden>

@@ -15,6 +15,8 @@ from statistics import mean
 
 DNS_NAMES = ("example.com.", "iana.org.")
 METHODS = ("doh", "dot", "ipv6_primary", "ipv6_secondary")
+IPV4_RANGES = {"ipv4_primary": ipaddress.IPv4Network("45.90.28.0/24"),
+               "ipv4_secondary": ipaddress.IPv4Network("45.90.30.0/24")}
 TIMEOUT = 2
 HEADER = struct.Struct("!6H")
 
@@ -30,6 +32,16 @@ def endpoints(profile):
     return {"doh": "dns.nextdns.io", "dot": f"{profile}.dns.nextdns.io",
             "ipv6_primary": str(ipaddress.IPv6Address("2a07:a8c0:" + suffix)),
             "ipv6_secondary": str(ipaddress.IPv6Address("2a07:a8c1:" + suffix))}
+
+
+def ipv4_address(method, value):
+    if not isinstance(value, str):
+        return ""
+    try:
+        address = ipaddress.IPv4Address(value.strip())
+    except ValueError:
+        return ""
+    return str(address) if address in IPV4_RANGES[method] else ""
 
 
 def dns_query(name):
@@ -70,15 +82,16 @@ def exchange(method, host, profile, query):
                     if len(length) != 2 or int.from_bytes(length, "big") > 4096:
                         return b""
                     return response.read(int.from_bytes(length, "big"))
-    with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as connection:
+    family = socket.AF_INET if method in IPV4_RANGES else socket.AF_INET6
+    with socket.socket(family, socket.SOCK_DGRAM) as connection:
         connection.settimeout(TIMEOUT)
         connection.connect((host, 53))
         connection.send(query)
         return connection.recv(4096)
 
 
-def probe(profile, method):
-    host = endpoints(profile)[method]
+def probe(profile, method, address=""):
+    host = address if method in IPV4_RANGES else endpoints(profile)[method]
     samples = []
     for name in DNS_NAMES:
         query = dns_query(name)
@@ -89,13 +102,19 @@ def probe(profile, method):
                 samples.append((time.monotonic() - started) * 1000)
         except (OSError, http.client.HTTPException):
             continue
-    return {"method": method, "sent": len(DNS_NAMES), "received": len(samples),
-            "avg_ms": round(mean(samples), 1) if samples else None,
-            "max_ms": round(max(samples), 1) if samples else None}
+    result = {"method": method, "sent": len(DNS_NAMES), "received": len(samples),
+              "avg_ms": round(mean(samples), 1) if samples else None,
+              "max_ms": round(max(samples), 1) if samples else None}
+    if address:
+        result["address"] = address
+    return result
 
 
 if __name__ == "__main__":
-    profile, method = sys.argv[1:]
-    if profile_id(profile) != profile or not profile or method not in METHODS:
+    profile, method, address = sys.argv[1:]
+    if method in IPV4_RANGES:
+        if not ipv4_address(method, address) or ipv4_address(method, address) != address:
+            sys.exit(2)
+    elif method not in METHODS or not profile or profile_id(profile) != profile or address:
         sys.exit(2)
-    print(json.dumps(probe(profile, method)))
+    print(json.dumps(probe(profile, method, address)))
