@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import network_stability as stability
+import nextdns_probe
 
 
 class NetworkStabilityTest(unittest.TestCase):
@@ -19,7 +20,40 @@ class NetworkStabilityTest(unittest.TestCase):
         with patch.object(stability.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, output)):
             ping = stability.measure_ping("1.1.1.1", 4)
         self.assertEqual(ping, {"sent": 4, "received": 3, "loss_pct": 25,
-                                "avg_ms": 17.33, "max_ms": 30, "jitter_ms": 4})
+                                "avg_ms": 17.33, "max_ms": 30, "jitter_ms": 4,
+                                "samples_ms": [9, 13, None, 30]})
+
+    def test_iputils_samples_start_at_one(self):
+        output = "64 bytes from 1.1.1.1: icmp_seq=1 ttl=60 time=1.5 ms\n2 packets transmitted, 1 received"
+        with patch.object(stability.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, output)):
+            self.assertEqual(stability.measure_ping("1.1.1.1", 2)["samples_ms"], [1.5, None])
+
+    def test_nextdns_probes_require_valid_dns_answers(self):
+        query = nextdns_probe.dns_query("example.com.")
+        answer = query[:2] + b"\x81\x80\x00\x01\x00\x01\x00\x00\x00\x00" + query[12:]
+        answer += b"\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04\xc0\x00\x02\x01"
+        self.assertTrue(nextdns_probe.answer_ok(query, answer))
+        self.assertFalse(nextdns_probe.answer_ok(query, answer[:len(query)]))
+        self.assertFalse(nextdns_probe.answer_ok(query, answer[:3] + b"\x83" + answer[4:]))
+        self.assertEqual(nextdns_probe.profile_id(" AB12CD "), "ab12cd")
+        self.assertEqual(nextdns_probe.profile_id("file://bad"), "")
+        self.assertEqual(nextdns_probe.endpoints("ab12cd"), {
+            "doh": "dns.nextdns.io", "dot": "ab12cd.dns.nextdns.io",
+            "ipv6_primary": "2a07:a8c0::ab:12cd", "ipv6_secondary": "2a07:a8c1::ab:12cd",
+        })
+
+    def test_advice_compares_home_assistant_dns_with_nextdns(self):
+        ping = {"received": 15, "loss_pct": 0, "max_ms": 10, "jitter_ms": 2}
+        lookup = {"sent": 2, "received": 2, "max_ms": 20}
+        with (patch.object(stability, "router_target", return_value="192.168.1.1"),
+              patch.object(stability, "measure_ping", return_value=ping),
+              patch.object(stability, "measure_tcp", return_value=True),
+              patch.object(stability, "measure_dns", return_value={**lookup, "received": 1}),
+              patch.object(stability, "measure_nextdns", side_effect=lambda _profile, method: {**lookup, "method": method}) as probe):
+            result = stability.run_measurement("", 15, "ab12cd")
+        self.assertEqual(probe.call_count, 4)
+        self.assertEqual([target["id"] for target in result["targets"]], ["router", "cloudflare", "quad9"])
+        self.assertEqual(result["advice"], ["dns_failed", "nextdns_system"])
 
     def test_ping_with_no_answers_is_different_from_probe_failure(self):
         with patch.object(stability.subprocess, "run") as run:
@@ -60,7 +94,7 @@ class NetworkStabilityTest(unittest.TestCase):
         release = threading.Event()
         result = {"advice": ["stable"], "targets": [], "dns": {}}
 
-        def measure(_url, count):
+        def measure(_url, count, _profile):
             release.wait(2)
             self.assertEqual(count, 60)
             return result
@@ -80,6 +114,7 @@ class NetworkStabilityTest(unittest.TestCase):
             self.assertIsNone(saved["error"])
             self.assertEqual(saved["history"][0]["advice"], ["stable"])
             self.assertEqual(stability.NetworkStability(path).snapshot()["history"], saved["history"])
+            self.assertFalse(monitor.start("current", ""))
 
     def test_ingress_api_requires_header_and_valid_mode(self):
         import monitor
@@ -108,4 +143,16 @@ class NetworkStabilityTest(unittest.TestCase):
             service.start.return_value = True
             monitor.Dashboard.do_POST(request)
             self.assertEqual(request.reply.call_args.args[2], 202)
-            service.start.assert_called_with("extended", monitor.SETTINGS.get("openwrt_url", ""))
+            service.start.assert_called_with("extended", monitor.SETTINGS.get("openwrt_url", ""),
+                                             monitor.load_app_settings().get("nextdns_profile", ""))
+
+    def test_nextdns_profile_is_saved_and_can_be_cleared(self):
+        import monitor
+
+        with (patch.object(monitor, "load_app_settings", return_value={"retention_days": 60}),
+              patch.object(monitor, "save_app_settings") as save):
+            self.assertEqual(monitor.change_nextdns({"profile": "AB12CD"}), (200, {"nextdns_profile": "ab12cd"}))
+            save.assert_called_with({"retention_days": 60, "nextdns_profile": "ab12cd"})
+            self.assertEqual(monitor.change_nextdns({"profile": ""}), (200, {"nextdns_profile": ""}))
+            save.assert_called_with({"retention_days": 60})
+            self.assertEqual(monitor.change_nextdns({"profile": "https://example.com"})[0], 400)

@@ -34,6 +34,7 @@ from topology import router_topology
 from budget import BYTES_PER_GB, cycle_bounds, settings as budget_settings, status as evaluate_budget
 from live_monitor import LiveMonitor
 from network_stability import MODES as STABILITY_MODES, NetworkStability
+from nextdns_probe import profile_id
 from destinations import AppDestinations, NetworkCapture, PROTOCOLS, bridge_apps
 from modem import DirectZyxel, modem_reading
 from openwrt import OpenWrt, hosts_by_ip
@@ -832,6 +833,20 @@ def change_adguard(body):
     return 200, adguard_state(address_error)
 
 
+def change_nextdns(body):
+    value = body.get("profile") if isinstance(body, dict) else None
+    profile = profile_id(value)
+    if not profile and value != "":
+        return 400, {"error": "Vul de zes tekens van je NextDNS-profiel in."}
+    with SETTINGS_LOCK:
+        settings = load_app_settings()
+        settings.pop("nextdns_profile", None)
+        if profile:
+            settings["nextdns_profile"] = profile
+        save_app_settings(settings)
+    return 200, {"nextdns_profile": profile}
+
+
 class Dashboard(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.client_address[0] != "172.30.32.2":
@@ -839,7 +854,8 @@ class Dashboard(BaseHTTPRequestHandler):
             return
         url = urlsplit(self.path)
         if url.path == "/api/network-stability":
-            self.reply(json.dumps(STABILITY.snapshot()).encode(), "application/json")
+            state = {**STABILITY.snapshot(), "nextdns_profile": load_app_settings().get("nextdns_profile", "")}
+            self.reply(json.dumps(state).encode(), "application/json")
             return
         if url.path == "/api/ipinfo":
             address = public_ip(parse_qs(url.query).get("ip", [""])[0])
@@ -989,7 +1005,7 @@ class Dashboard(BaseHTTPRequestHandler):
             mode = parse_qs(url.query).get("mode", [""])[0]
             if mode not in STABILITY_MODES:
                 self.send_json_error(400, "Kies een geldige testduur.")
-            elif not STABILITY.start(mode, SETTINGS.get("openwrt_url", "")):
+            elif not STABILITY.start(mode, SETTINGS.get("openwrt_url", ""), load_app_settings().get("nextdns_profile", "")):
                 self.send_json_error(409, "Er loopt al een netwerktest.")
             else:
                 self.reply(b'{"ok":true}', "application/json", 202)
@@ -998,7 +1014,7 @@ class Dashboard(BaseHTTPRequestHandler):
         change = {"/api/settings": change_retention, "/api/settings/budget": calibrate_budget,
                   "/api/settings/budget-config": change_budget,
                   "/api/settings/hourly": change_hourly,
-                  "/api/settings/adguard": change_adguard}.get(path)
+                  "/api/settings/adguard": change_adguard, "/api/settings/nextdns": change_nextdns}.get(path)
         header = "X-HA-Bandwidth-Settings" if change else "X-HA-Bandwidth-Restore"
         if self.client_address[0] != "172.30.32.2" or self.headers.get(header) != "1":
             self.send_error(403)

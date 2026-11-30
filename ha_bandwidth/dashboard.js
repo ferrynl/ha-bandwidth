@@ -3,6 +3,34 @@ export function mountDashboard(document, fetch, pageUrl, shared) {
 const locales = {nl: "nl-NL", en: "en-GB", es: "es-ES", de: "de-DE"};
 const translationColumn = {en: 0, es: 1, de: 2};
 const translations = new Map([
+  ["Beide IPv6-adressen gaven geen antwoord. Gebruik je NextDNS via IPv6, controleer dan de IPv6-route vanaf Home Assistant en uitgaand DNS-verkeer op poort 53.",["Neither IPv6 address replied. If you use NextDNS over IPv6, check the IPv6 route from Home Assistant and outbound DNS on port 53.","Ninguna dirección IPv6 respondió. Si usas NextDNS mediante IPv6, comprueba la ruta desde Home Assistant y las consultas salientes en el puerto 53.","Keine IPv6-Adresse antwortete. Bei NextDNS über IPv6 prüfe die IPv6-Route ab Home Assistant und ausgehendes DNS an Port 53."]],
+  ["Huidige netwerkstatus",["Current network status","Estado actual de la red","Aktueller Netzwerkstatus"]],
+  ["NextDNS instellen",["Set up NextDNS","Configurar NextDNS","NextDNS einrichten"]],
+  ["NextDNS-profiel-ID",["NextDNS profile ID","ID de perfil NextDNS","NextDNS-Profil-ID"]],
+  ["Met een profiel-ID test de app NextDNS via HTTPS, TLS en beide IPv6-adressen. De DNS van Home Assistant wordt apart gemeten.",["With a profile ID, the app checks NextDNS over HTTPS, TLS and both IPv6 addresses. The Home Assistant resolver is measured separately.","Con el ID de perfil, la aplicación prueba NextDNS por HTTPS, TLS y ambas direcciones IPv6. El DNS de Home Assistant se mide por separado.","Mit einer Profil-ID prüft die App NextDNS über HTTPS, TLS und beide IPv6-Adressen. Der Home Assistant-Resolver wird separat gemessen."]],
+  ["Ping tijdens deze test",["Ping during this test","Ping durante esta prueba","Ping während dieses Tests"]],
+  ["Pakketverlies over tijd",["Packet loss over time","Pérdida de paquetes a lo largo del tiempo","Paketverlust im Zeitverlauf"]],
+  ["NextDNS rechtstreeks",["Direct NextDNS","NextDNS directo","Direktes NextDNS"]],
+  ["Laatst gemeten om {time}",["Last measured at {time}","Última medición a las {time}","Zuletzt gemessen um {time}"]],
+  ["Metingen ouder dan vijf minuten worden automatisch vernieuwd zolang dit tabblad open is.",["Measurements older than five minutes are refreshed while this tab is open.","Las mediciones de más de cinco minutos se actualizan mientras esta pestaña esté abierta.","Messungen, die älter als fünf Minuten sind, werden bei geöffnetem Tab aktualisiert."]],
+  ["Er is nog geen meting beschikbaar.",["No measurement is available yet.","Aún no hay mediciones disponibles.","Noch keine Messung verfügbar."]],
+  ["Lokaal netwerk",["Local network","Red local","Lokales Netzwerk"]],
+  ["Internet",["Internet","Internet","Internet"]],
+  ["DNS via Home Assistant",["DNS from Home Assistant","DNS desde Home Assistant","DNS von Home Assistant"]],
+  ["Stabiel",["Stable","Estable","Stabil"]],
+  ["Aandacht nodig",["Needs attention","Requiere atención","Handlungsbedarf"]],
+  ["Onbereikbaar",["Unreachable","Inaccesible","Nicht erreichbar"]],
+  ["Onvoldoende gegevens",["Insufficient data","Datos insuficientes","Unzureichende Daten"]],
+  ["{received}/{sent} geslaagd",["{received}/{sent} successful","{received}/{sent} correctas","{received}/{sent} erfolgreich"]],
+  ["{loss} verlies · {latency} gemiddeld",["{loss} loss · {latency} average","{loss} de pérdida · {latency} de media","{loss} Verlust · {latency} im Mittel"]],
+  ["Start een nieuwe test voor de pinggrafiek.",["Start a new test to see the ping chart.","Inicia una prueba nueva para ver el gráfico de ping.","Starte einen neuen Test für das Ping-Diagramm."]],
+  ["Punten zonder antwoord blijven leeg in de pinggrafiek.",["Missed replies leave gaps in the ping chart.","El gráfico deja huecos cuando no hay respuesta.","Ausbleibende Antworten erscheinen als Lücken im Ping-Diagramm."]],
+  ["Opgeslagen. Start een test om het profiel te controleren.",["Saved. Start a test to check the profile.","Guardado. Inicia una prueba para comprobar el perfil.","Gespeichert. Starte einen Test zur Profilprüfung."]],
+  ["NextDNS-instelling opslaan mislukt.",["Could not save the NextDNS setting.","No se pudo guardar el ajuste de NextDNS.","Die NextDNS-Einstellung konnte nicht gespeichert werden."]],
+  ["Vul de zes tekens van je NextDNS-profiel in.",["Enter the six characters of your NextDNS profile.","Introduce los seis caracteres de tu perfil NextDNS.","Gib die sechs Zeichen deines NextDNS-Profils ein."]],
+  ["NextDNS via HTTPS werkt rechtstreeks, terwijl DNS via Home Assistant hapert. Controleer of OpenWrt of AdGuard Home het juiste NextDNS-profiel doorgeeft.",["Direct NextDNS over HTTPS works, while DNS from Home Assistant has issues. Check that OpenWrt or AdGuard Home forwards to the right NextDNS profile.","NextDNS directo por HTTPS funciona, pero el DNS de Home Assistant presenta problemas. Comprueba si OpenWrt o AdGuard Home reenvía al perfil correcto.","Direktes NextDNS über HTTPS funktioniert, während DNS von Home Assistant Probleme zeigt. Prüfe die Weiterleitung zum richtigen Profil in OpenWrt oder AdGuard Home."]],
+  ["De DNS van Home Assistant reageerde, maar de rechtstreekse NextDNS-test via HTTPS mislukte. Controleer het profiel-ID en toegang tot dns.nextdns.io op poort 443.",["Home Assistant DNS replied, but direct NextDNS over HTTPS failed. Check the profile ID and access to dns.nextdns.io on port 443.","El DNS de Home Assistant respondió, pero falló NextDNS directo por HTTPS. Comprueba el ID y el acceso a dns.nextdns.io en el puerto 443.","Home Assistant-DNS antwortete, aber direktes NextDNS über HTTPS schlug fehl. Prüfe Profil-ID und Zugriff auf dns.nextdns.io an Port 443."]],
+  ["NextDNS via HTTPS werkt, terwijl TLS hapert. Gebruik je DNS-over-TLS, controleer dan poort 853 en je OpenWrt- of firewallregels.",["NextDNS over HTTPS works while TLS has issues. If you use DNS-over-TLS, check port 853 and your OpenWrt or firewall rules.","NextDNS por HTTPS funciona, pero TLS tiene problemas. Si usas DNS sobre TLS, comprueba el puerto 853 y las reglas de OpenWrt o del cortafuegos.","NextDNS über HTTPS funktioniert, während TLS Probleme zeigt. Prüfe bei DNS-over-TLS Port 853 und die OpenWrt- oder Firewall-Regeln."]],
   ["Netwerkstabiliteit",["Network stability","Estabilidad de red","Netzwerkstabilität"]],
   ["De test meet vanaf Home Assistant. Heb je vooral problemen op wifi? Vergelijk de resultaten met een test op het apparaat dat last heeft.",["The test runs from Home Assistant. If problems mainly affect Wi-Fi, compare the results with a test from the affected device.","La prueba se realiza desde Home Assistant. Si los problemas se concentran en el wifi, compara los resultados con una prueba desde el dispositivo afectado.","Der Test läuft von Home Assistant aus. Bei WLAN-Problemen vergleiche die Ergebnisse mit einem Test auf dem betroffenen Gerät."]],
   ["Testduur",["Test duration","Duración de la prueba","Testdauer"]],
@@ -1223,6 +1251,9 @@ const stabilityStatus = el("stability-status");
 const stabilityStart = el("stability-start");
 const stabilityTime = new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeStyle: "medium"});
 const stabilityAdvice = {
+  nextdns_system: "NextDNS via HTTPS werkt rechtstreeks, terwijl DNS via Home Assistant hapert. Controleer of OpenWrt of AdGuard Home het juiste NextDNS-profiel doorgeeft.",
+  nextdns_doh: "De DNS van Home Assistant reageerde, maar de rechtstreekse NextDNS-test via HTTPS mislukte. Controleer het profiel-ID en toegang tot dns.nextdns.io op poort 443.",
+  nextdns_dot: "NextDNS via HTTPS werkt, terwijl TLS hapert. Gebruik je DNS-over-TLS, controleer dan poort 853 en je OpenWrt- of firewallregels.",
   router_missing: "Geen antwoorden van de router gemeten. Controleer het OpenWrt-adres of de standaardgateway en kijk of de router ping toestaat.",
   lan_unstable: "De meting naar de router vertoont verlies of pieken. Controleer de kabel en switchpoort van Home Assistant. Gebruikt Home Assistant wifi of mesh, test dan ook via een kabel.",
   icmp_unavailable: "Een TCP-verbinding lukte, terwijl beide internetdoelen geen pingantwoord gaven. ICMP kan onderweg worden gefilterd.",
@@ -1236,18 +1267,135 @@ const stabilityAdvice = {
 };
 let stabilityRuns = [];
 let stabilityBusy = false;
+let nextdnsProfile;
+let lastAutomaticCheck = 0;
+const stabilityFreshness = 300000;
+const nextdnsInput = el("stability-nextdns");
+const stabilityNames = {router: t("Router of gateway"), cloudflare: "Cloudflare", quad9: "Quad9", google: "Google"};
+const stabilityColors = {router: "#65e1ad", cloudflare: "#76bbff", quad9: "#f4be68", google: "#c9a4f1"};
+const nextdnsNames = {doh: "DNS-over-HTTPS", dot: "DNS-over-TLS", ipv6_primary: "IPv6 · 1", ipv6_secondary: "IPv6 · 2"};
+const milliseconds = value => value == null ? "—" : t("{value} ms", {value: format.format(value)});
+const percent = value => value == null ? "—" : t("{value}%", {value: format.format(value)});
+
+function renderCurrentStability(run) {
+  const last = run?.finished_at ? t("Laatst gemeten om {time}", {time: stabilityTime.format(new Date(run.finished_at))})
+    : t("Er is nog geen meting beschikbaar.");
+  el("stability-current-time").textContent = last;
+  const advice = run?.advice ?? [];
+  const local = run?.targets?.find(target => target.id === "router")?.ping;
+  const wan = run?.targets?.filter(target => target.id !== "router") ?? [];
+  const internetDetails = wan.map(target => stabilityNames[target.id] + " " + percent(target.ping?.loss_pct)).join(" · ");
+  const dns = run?.dns;
+  const doh = run?.nextdns?.find(result => result.method === "doh");
+  const attention = "Aandacht nodig";
+  const ok = "Stabiel";
+  const unknown = "Onvoldoende gegevens";
+  const answers = result => result ? t("{received}/{sent} geslaagd", result) + " · " + milliseconds(result.avg_ms) : "";
+  const cards = [
+    ["Lokaal netwerk", local ? (local.received ? advice.includes("lan_unstable") ? attention : ok : unknown) : unknown,
+      local ? t("{loss} verlies · {latency} gemiddeld", {loss: percent(local.loss_pct), latency: milliseconds(local.avg_ms)}) : ""],
+    ["Internet", !wan.length ? unknown : advice.includes("internet_unreachable") ? "Onbereikbaar"
+      : advice.some(code => ["one_target", "wan_unstable", "icmp_unavailable"].includes(code)) ? attention : ok, internetDetails],
+    ["DNS via Home Assistant", !dns ? unknown : dns.received < dns.sent || advice.includes("dns_slow") ? attention : ok, answers(dns)],
+  ];
+  if (nextdnsProfile || doh) {
+    cards.push(["NextDNS", !doh ? unknown : doh.received === doh.sent ? ok : attention, doh ? "HTTPS · " + answers(doh) : ""]);
+  }
+  el("stability-overview").replaceChildren(...cards.map(([label, status, detail]) => {
+    const card = document.createElement("article");
+    const heading = document.createElement("h4");
+    const state = document.createElement("strong");
+    const value = document.createElement("p");
+    heading.textContent = t(label);
+    state.textContent = t(status);
+    state.className = status === ok ? "stability-state-good" : status === unknown ? "" : "stability-state-warn";
+    value.textContent = detail;
+    value.hidden = !detail;
+    card.append(heading, state, value);
+    return card;
+  }));
+}
+
+function stabilityChart(id, heading, series, labels, unit, scale) {
+  const container = el(id);
+  const available = series.filter(line => line.values.some(Number.isFinite));
+  if (!available.length) {
+    container.textContent = t("Start een nieuwe test voor de pinggrafiek.");
+    return;
+  }
+  const width = 460;
+  const height = 160;
+  const left = 55, right = width - 12, top = 10, bottom = height - 28;
+  const last = Math.max(1, labels.length - 1);
+  const y = value => bottom - value / scale * (bottom - top);
+  const x = index => left + index / last * (right - left);
+  const graph = svg("svg", {viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": t(heading)});
+  for (const value of [0, scale / 2, scale]) {
+    graph.append(svg("line", {x1: left, x2: right, y1: y(value), y2: y(value), stroke: "currentColor", opacity: ".25"}));
+    const axis = svg("text", {x: left - 5, y: y(value) + 4, "text-anchor": "end", "font-size": 11, fill: "currentColor"});
+    axis.textContent = unit(value);
+    graph.append(axis);
+  }
+  const ends = [[labels[0], left, "start"]];
+  if (labels.length > 1) ends.push([labels.at(-1), right, "end"]);
+  for (const [label, position, anchor] of ends) {
+    const axis = svg("text", {x: position, y: height - 6, "text-anchor": anchor, "font-size": 11, fill: "currentColor"});
+    axis.textContent = label;
+    graph.append(axis);
+  }
+  const legend = document.createElement("div");
+  legend.className = "stability-chart-key";
+  for (const {id: target, values} of available) {
+    const color = stabilityColors[target];
+    let path = "";
+    values.forEach((value, index) => {
+      if (!Number.isFinite(value)) return;
+      const px = x(index), py = y(value);
+      path += (Number.isFinite(values[index - 1]) ? " L" : " M") + px + " " + py;
+      const point = svg("circle", {cx: px, cy: py, r: 2.5, fill: color});
+      const tooltip = svg("title");
+      tooltip.textContent = stabilityNames[target] + " · " + labels[index] + " · " + unit(value);
+      point.append(tooltip);
+      graph.append(point);
+    });
+    graph.prepend(svg("path", {d: path, fill: "none", stroke: color, "stroke-width": 1.6}));
+    const key = document.createElement("span");
+    key.style.setProperty("--series-color", color);
+    key.textContent = stabilityNames[target];
+    legend.append(key);
+  }
+  container.replaceChildren(graph, legend);
+}
+
+function renderStabilityCharts(run) {
+  const latency = run.targets.map(target => ({id: target.id, values: target.ping?.samples_ms ?? []}));
+  const count = Math.max(0, ...latency.map(line => line.values.length));
+  const peak = Math.max(10, Math.ceil(Math.max(0, ...latency.flatMap(line => line.values)) / 10) * 10);
+  stabilityChart("stability-latency-chart", "Ping tijdens deze test", latency,
+    Array.from({length: count}, (_, i) => i + " s"), milliseconds, peak);
+  if (count) {
+    const note = document.createElement("small");
+    note.textContent = t("Punten zonder antwoord blijven leeg in de pinggrafiek.");
+    el("stability-latency-chart").append(note);
+  }
+  const history = [...stabilityRuns].reverse();
+  const loss = Object.keys(stabilityNames).map(id => ({id, values: history.map(entry =>
+    entry.targets.find(target => target.id === id)?.ping?.loss_pct ?? null)}));
+  const time = new Intl.DateTimeFormat(locale, {dateStyle: "short", timeStyle: "short"});
+  stabilityChart("stability-loss-chart", "Pakketverlies over tijd", loss,
+    history.map(entry => time.format(new Date(entry.started_at))), percent, 100);
+}
 
 function renderStability() {
   const run = stabilityRuns.find(item => item.started_at === stabilityHistory.value);
   el("stability-results").hidden = !run;
   if (!run) return;
-  const duration = value => value == null ? "—" : t("{value} ms", {value: format.format(value)});
-  const names = {router: t("Router of gateway"), cloudflare: "Cloudflare", google: "Google"};
+  const duration = milliseconds;
   const rows = run.targets.map(({id, address, ping, tcp}) => {
     const row = document.createElement("tr");
     const label = document.createElement("th");
     label.scope = "row";
-    label.textContent = address ? names[id] + " · " + address : names[id];
+    label.textContent = address ? stabilityNames[id] + " · " + address : stabilityNames[id];
     row.append(label);
     for (const value of [
       ping ? ping.received + "/" + ping.sent : "—",
@@ -1264,24 +1412,71 @@ function renderStability() {
   el("stability-rows").replaceChildren(...rows);
   el("stability-advice").replaceChildren(...run.advice.map(code => {
     const item = document.createElement("li");
-    item.textContent = t(stabilityAdvice[code]);
+    item.textContent = stabilityAdvice[code] ? t(stabilityAdvice[code]) : code;
     return item;
   }));
   const dns = run.dns;
   el("stability-dns").textContent = t("DNS via Home Assistant · {received}/{sent} geslaagd · gemiddeld {average} · piek {peak}", {
     received: dns.received, sent: dns.sent, average: duration(dns.avg_ms), peak: duration(dns.max_ms),
   });
+  renderStabilityCharts(run);
+  const nextdns = run.nextdns ?? [];
+  el("stability-nextdns-results").hidden = !nextdns.length;
+  const ipv6 = nextdns.filter(result => result.method.startsWith("ipv6_"));
+  el("stability-ipv6-note").hidden = ipv6.length !== 2 || ipv6.some(result => result.received > 0);
+  el("stability-nextdns-rows").replaceChildren(...nextdns.map(result => {
+    const row = document.createElement("tr");
+    for (const value of [nextdnsNames[result.method], result.received + "/" + result.sent,
+      duration(result.avg_ms), duration(result.max_ms)]) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+    return row;
+  }));
 }
 
 stabilityHistory.addEventListener("change", renderStability);
+renderCurrentStability(null);
+
+el("stability-nextdns-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button");
+  const status = el("stability-nextdns-status");
+  button.disabled = true;
+  try {
+    const response = await fetch("./api/settings/nextdns", {
+      method: "POST", headers: {"Content-Type": "application/json", "X-HA-Bandwidth-Settings": "1"},
+      body: JSON.stringify({profile: nextdnsInput.value.trim()}),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      status.textContent = t(data.error || "NextDNS-instelling opslaan mislukt.");
+      return;
+    }
+    nextdnsProfile = nextdnsInput.value = data.nextdns_profile;
+    status.textContent = t("Opgeslagen. Start een test om het profiel te controleren.");
+    renderCurrentStability(stabilityRuns[0]);
+  } catch {
+    status.textContent = t("NextDNS-instelling opslaan mislukt.");
+  } finally {
+    button.disabled = false;
+  }
+});
 
 async function loadStability() {
-  if (dashboardPage.hidden || stabilityPanel.hidden || stabilityBusy) return;
+  if (dashboardPage.hidden || stabilityPanel.hidden || document.hidden || stabilityBusy) return;
   stabilityBusy = true;
+  let refreshCurrent = false;
   try {
     const response = await fetch("./api/network-stability");
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
+    if (nextdnsProfile !== data.nextdns_profile) {
+      nextdnsProfile = data.nextdns_profile ?? "";
+      if (document.activeElement !== nextdnsInput) nextdnsInput.value = nextdnsProfile;
+      renderCurrentStability(stabilityRuns[0]);
+    }
     const selected = stabilityHistory.value;
     if (JSON.stringify(data.history) !== JSON.stringify(stabilityRuns)) {
       const followLatest = selected === stabilityRuns[0]?.started_at;
@@ -1294,26 +1489,37 @@ async function loadStability() {
         return option;
       }));
       renderStability();
+      renderCurrentStability(stabilityRuns[0]);
     }
     stabilityStart.disabled = Boolean(data.active);
     stabilityStatus.textContent = data.active ? t("Netwerktest loopt…")
       : data.error ? t("De netwerktest of het opslaan van het resultaat is mislukt. Bekijk het app-logboek.")
       : stabilityRuns.length ? "" : t("Nog geen netwerktest uitgevoerd.");
+    const finished = Date.parse(stabilityRuns[0]?.finished_at);
+    const timestamp = Date.now();
+    refreshCurrent = !data.active && timestamp - lastAutomaticCheck >= stabilityFreshness
+      && (!Number.isFinite(finished) || timestamp - finished >= stabilityFreshness);
+    if (refreshCurrent) lastAutomaticCheck = timestamp;
   } catch {
     stabilityStatus.textContent = t("Netwerkmetingen ophalen mislukt.");
     stabilityStart.disabled = false;
   } finally {
     stabilityBusy = false;
   }
+  if (refreshCurrent) await startStability("current");
 }
 
 el("stability-form").addEventListener("submit", async event => {
   event.preventDefault();
+  await startStability(el("stability-mode").value);
+});
+
+async function startStability(duration) {
   if (stabilityBusy || stabilityStart.disabled) return;
   stabilityStart.disabled = true;
   stabilityBusy = true;
   try {
-    const mode = new URLSearchParams({mode: el("stability-mode").value});
+    const mode = new URLSearchParams({mode: duration});
     const response = await fetch("./api/network-stability?" + mode, {
       method: "POST", headers: {"X-HA-Bandwidth-Stability": "1"},
     });
@@ -1326,7 +1532,7 @@ el("stability-form").addEventListener("submit", async event => {
   } finally {
     stabilityBusy = false;
   }
-});
+}
 
 async function load() {
   const id = ++request;
