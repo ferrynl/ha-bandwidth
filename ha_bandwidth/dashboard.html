@@ -35,6 +35,7 @@
     <button type="button" data-kind="device" aria-pressed="false">Apparaten</button>
     <button type="button" data-kind="compare" aria-pressed="false">OpenWrt vergelijken</button>
     <button type="button" data-kind="live" aria-pressed="false">Live</button>
+    <button type="button" data-kind="stability" aria-pressed="false">Netwerkstabiliteit</button>
     <button type="button" data-kind="backup" aria-pressed="false">Back-up</button>
   </nav>
   <section class="card" id="backup-panel" hidden>
@@ -49,6 +50,32 @@
       <button id="restore-button" type="submit">Back-up terugzetten</button>
     </form>
     <p id="backup-status" role="status"></p>
+  </section>
+  <section class="card" id="stability-panel" hidden aria-labelledby="stability-title">
+    <h2 id="stability-title">Netwerkstabiliteit</h2>
+    <p>De test meet vanaf Home Assistant. Heb je vooral problemen op wifi? Vergelijk de resultaten met een test op het apparaat dat last heeft.</p>
+    <form id="stability-form" class="controls">
+      <label for="stability-mode">Testduur</label>
+      <select id="stability-mode">
+        <option value="quick">Snelle test · ca. 15–30 seconden</option>
+        <option value="extended">Uitgebreide test · ca. 1 minuut</option>
+      </select>
+      <button id="stability-start" type="submit">Start netwerktest</button>
+    </form>
+    <p id="stability-status" role="status"></p>
+    <div id="stability-results" hidden>
+      <label for="stability-history">Eerdere metingen</label>
+      <select id="stability-history"></select>
+      <h3>Advies op basis van de meting</h3>
+      <ul id="stability-advice"></ul>
+      <h3>Meetresultaten</h3>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Doel</th><th scope="col">Antwoorden</th><th scope="col">Pakketverlies</th><th scope="col">Gemiddeld</th><th scope="col">Piek</th><th scope="col">Jitter</th><th scope="col">TCP 443 bij start</th></tr></thead>
+        <tbody id="stability-rows"></tbody>
+      </table></div>
+      <p id="stability-dns"></p>
+      <p>Jitter is het gemiddelde verschil in vertraging tussen opeenvolgende pingantwoorden.</p>
+    </div>
   </section>
   <section class="card live-panel" id="live-panel" hidden aria-label="Live netwerkverkeer">
     <div class="section-head"><h2>Live netwerkverkeer</h2><span id="live-freshness" role="status">Wachten op metingen…</span></div>

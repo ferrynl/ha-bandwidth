@@ -33,6 +33,7 @@ from periods import period_bounds, previous_period, previous_totals
 from topology import router_topology
 from budget import BYTES_PER_GB, cycle_bounds, settings as budget_settings, status as evaluate_budget
 from live_monitor import LiveMonitor
+from network_stability import MODES as STABILITY_MODES, NetworkStability
 from destinations import AppDestinations, NetworkCapture, PROTOCOLS, bridge_apps
 from modem import DirectZyxel, modem_reading
 from openwrt import OpenWrt, hosts_by_ip
@@ -44,6 +45,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("BANDWIDTH_DATA", "/data"))
 INTERVAL = 30
 LIVE = LiveMonitor()
+STABILITY = NetworkStability(DATA / "network-stability.json")
 OPTIONS = DATA / "options.json"
 SETTINGS = json.loads(OPTIONS.read_text(encoding="utf-8")) if OPTIONS.exists() else {}
 ZONE = ZoneInfo(SETTINGS.get("timezone", "Europe/Amsterdam"))
@@ -836,6 +838,9 @@ class Dashboard(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         url = urlsplit(self.path)
+        if url.path == "/api/network-stability":
+            self.reply(json.dumps(STABILITY.snapshot()).encode(), "application/json")
+            return
         if url.path == "/api/ipinfo":
             address = public_ip(parse_qs(url.query).get("ip", [""])[0])
             if not address:
@@ -975,7 +980,20 @@ class Dashboard(BaseHTTPRequestHandler):
             logging.info("Back-up: %s verzonden (%s bytes)", tag, target.stat().st_size)
 
     def do_POST(self):
-        path = urlsplit(self.path).path
+        url = urlsplit(self.path)
+        path = url.path
+        if path == "/api/network-stability":
+            if self.client_address[0] != "172.30.32.2" or self.headers.get("X-HA-Bandwidth-Stability") != "1":
+                self.send_error(403)
+                return
+            mode = parse_qs(url.query).get("mode", [""])[0]
+            if mode not in STABILITY_MODES:
+                self.send_json_error(400, "Kies een geldige testduur.")
+            elif not STABILITY.start(mode, SETTINGS.get("openwrt_url", "")):
+                self.send_json_error(409, "Er loopt al een netwerktest.")
+            else:
+                self.reply(b'{"ok":true}', "application/json", 202)
+            return
         # Een eigen header dwingt een CORS-preflight af, zodat andere websites hier niet naartoe kunnen posten.
         change = {"/api/settings": change_retention, "/api/settings/budget": calibrate_budget,
                   "/api/settings/budget-config": change_budget,
