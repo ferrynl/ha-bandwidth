@@ -15,6 +15,10 @@ header{margin-bottom:1.4rem;display:flow-root}
 nav,.controls,.section-head{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
 .controls,.section-head{justify-content:space-between}
 .controls{margin:1rem 0}
+#stability-form{justify-content:flex-start;gap:.6rem}
+#stability-panel select{max-width:100%;font:inherit;color:var(--text);padding:.45em .75em;border:1px solid var(--line);background:#15243a;border-radius:9px}
+#stability-advice{padding-inline-start:1.3rem}
+#stability-advice li + li{margin-top:.45rem}
 #dashboard-nav{margin-bottom:1rem}
 #dashboard-nav button{min-height:44px}
 button,input{font:inherit;color:var(--text);padding:.45em .75em;border:1px solid var(--line);background:#15243a;border-radius:9px}

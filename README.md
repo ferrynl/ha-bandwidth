@@ -33,6 +33,12 @@ Eerder ingestelde cumulatieve Home Assistant-sensoren blijven bruikbaar als `ope
 
 Op **Apparaten** verbindt het diagram internet, OpenWrt en de apparaten die de router kent of waarvoor in de gekozen periode verkeer is gemeten. Wifi-clients die OpenWrt rechtstreeks ziet, worden per SSID gegroepeerd. Bij andere apparaten geeft de lijn alleen de logische route via OpenWrt weer. Het diagram kan de fysieke poort of route via een losse switch, mesh-node of accesspoint niet afleiden. Zoek in de apparatenwolk op naam, IP of MAC. Klik op een apparaat voor de details en kies daarna **Toon verkeersgrafiek** als er metingen zijn.
 
+## Netwerkstabiliteit
+
+Open **Netwerkstabiliteit** in het dashboard en kies een snelle test of een uitgebreide meting van ongeveer één minuut. De test meet vanaf Home Assistant naar het LAN-adres van OpenWrt of de IPv4-standaardgateway en naar Cloudflare en Google. Per pingdoel zie je het aantal antwoorden, pakketverlies, gemiddelde vertraging, piek en jitter. Een aparte TCP-controle op poort 443 helpt bij het interpreteren van doelen die niet op ping antwoorden. De DNS-test gebruikt de actieve resolver van de add-on.
+
+Bij verlies of vertraging geeft het dashboard advies over de verbinding naar de router, WAN of DNS. Pak bij een terugkerende storing de uitgebreide test erbij terwijl het probleem speelt en vergelijk met een eerder meetmoment. De laatste 30 testrondes worden bewaard in de appgegevens, ook na een herstart.
+
 ## Verkeer per apparaat
 
 Installeer `luci-app-nlbwmon` op OpenWrt en controleer of **Status → Bandwidth Monitor** op de router verkeer toont. De app gebruikt de bestaande OpenWrt-verbinding en leest hetzelfde overzicht als LuCI. Voor een beperkt routeraccount is leestoegang tot `luci-app-nlbwmon` nodig. Apparaatnamen uit OpenWrt worden gebruikt als ze beschikbaar zijn.

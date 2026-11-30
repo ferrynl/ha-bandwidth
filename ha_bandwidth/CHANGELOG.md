@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0
+
+- Nieuw tabblad **Netwerkstabiliteit** met een snelle en een uitgebreide test vanaf Home Assistant. Bekijk pakketverlies, vertraging, pieken en jitter naar je router en twee internetdoelen. De test controleert ook DNS en vergelijkt ping met TCP-bereikbaarheid.
+- De app geeft gericht advies bij afwijkingen en bewaart de laatste 30 metingen, ook na een herstart.
+
 ## 0.17.0
 
 - AdGuard Home stel je nu ook in op de pagina **Instellingen** (adres, gebruikersnaam, wachtwoord), zonder herstart. Na **Opslaan en testen** zie je direct of de verbinding werkt en hoeveel adressen een naam hebben, of de reden als het niet lukt.

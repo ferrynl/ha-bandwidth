@@ -3,6 +3,44 @@ export function mountDashboard(document, fetch, pageUrl, shared) {
 const locales = {nl: "nl-NL", en: "en-GB", es: "es-ES", de: "de-DE"};
 const translationColumn = {en: 0, es: 1, de: 2};
 const translations = new Map([
+  ["Netwerkstabiliteit",["Network stability","Estabilidad de red","Netzwerkstabilität"]],
+  ["De test meet vanaf Home Assistant. Heb je vooral problemen op wifi? Vergelijk de resultaten met een test op het apparaat dat last heeft.",["The test runs from Home Assistant. If problems mainly affect Wi-Fi, compare the results with a test from the affected device.","La prueba se realiza desde Home Assistant. Si los problemas se concentran en el wifi, compara los resultados con una prueba desde el dispositivo afectado.","Der Test läuft von Home Assistant aus. Bei WLAN-Problemen vergleiche die Ergebnisse mit einem Test auf dem betroffenen Gerät."]],
+  ["Testduur",["Test duration","Duración de la prueba","Testdauer"]],
+  ["Snelle test · ca. 15–30 seconden",["Quick test · about 15–30 seconds","Prueba rápida · unos 15–30 segundos","Schnelltest · ca. 15–30 Sekunden"]],
+  ["Uitgebreide test · ca. 1 minuut",["Extended test · about 1 minute","Prueba ampliada · alrededor de 1 minuto","Ausführlicher Test · ca. 1 Minute"]],
+  ["Start netwerktest",["Start network test","Iniciar prueba de red","Netzwerktest starten"]],
+  ["Eerdere metingen",["Previous measurements","Mediciones anteriores","Frühere Messungen"]],
+  ["Advies op basis van de meting",["Advice based on this test","Consejos según la medición","Empfehlungen zur Messung"]],
+  ["Meetresultaten",["Test results","Resultados de la prueba","Messergebnisse"]],
+  ["Doel",["Target","Destino","Ziel"]],
+  ["Antwoorden",["Replies","Respuestas","Antworten"]],
+  ["Pakketverlies",["Packet loss","Pérdida de paquetes","Paketverlust"]],
+  ["Gemiddeld",["Average","Media","Mittelwert"]],
+  ["Piek",["Peak","Pico","Spitzenwert"]],
+  ["Jitter",["Jitter","Fluctuación","Jitter"]],
+  ["TCP 443 bij start",["TCP 443 at start","TCP 443 al inicio","TCP 443 zu Beginn"]],
+  ["Jitter is het gemiddelde verschil in vertraging tussen opeenvolgende pingantwoorden.",["Jitter is the average difference in round-trip time between consecutive ping replies.","La fluctuación es la diferencia media de latencia entre respuestas de ping consecutivas.","Jitter ist die durchschnittliche Latenzdifferenz zwischen aufeinanderfolgenden Ping-Antworten."]],
+  ["Netwerktest loopt…",["Network test running…","Prueba de red en curso…","Netzwerktest läuft…"]],
+  ["Nog geen netwerktest uitgevoerd.",["No network test has run yet.","Todavía no se ha realizado ninguna prueba de red.","Es wurde noch kein Netzwerktest ausgeführt."]],
+  ["Netwerkmetingen ophalen mislukt.",["Could not load network measurements.","No se pudieron cargar las mediciones de red.","Netzwerkmessungen konnten nicht geladen werden."]],
+  ["Netwerktest starten mislukt.",["Could not start the network test.","No se pudo iniciar la prueba de red.","Netzwerktest konnte nicht gestartet werden."]],
+  ["De netwerktest of het opslaan van het resultaat is mislukt. Bekijk het app-logboek.",["The network test or saving its result failed. Check the app log.","La prueba de red o el guardado del resultado ha fallado. Consulta el registro de la aplicación.","Der Netzwerktest oder das Speichern des Ergebnisses ist fehlgeschlagen. Prüfe das App-Protokoll."]],
+  ["Router of gateway",["Router or gateway","Router o puerta de enlace","Router oder Gateway"]],
+  ["Bereikbaar",["Reachable","Accesible","Erreichbar"]],
+  ["Geen TCP-verbinding",["No TCP connection","Sin conexión TCP","Keine TCP-Verbindung"]],
+  ["{value} ms",["{value} ms","{value} ms","{value} ms"]],
+  ["{value}%",["{value}%","{value}%","{value} %"]],
+  ["DNS via Home Assistant · {received}/{sent} geslaagd · gemiddeld {average} · piek {peak}",["DNS from Home Assistant · {received}/{sent} successful · average {average} · peak {peak}","DNS desde Home Assistant · {received}/{sent} correctas · media {average} · pico {peak}","DNS von Home Assistant · {received}/{sent} erfolgreich · Mittelwert {average} · Spitzenwert {peak}"]],
+  ["Geen antwoorden van de router gemeten. Controleer het OpenWrt-adres of de standaardgateway en kijk of de router ping toestaat.",["No router replies were measured. Check the OpenWrt address or default gateway and whether the router allows ping.","No se registraron respuestas del router. Comprueba la dirección de OpenWrt o la puerta de enlace y si el router permite el ping.","Vom Router wurden keine Antworten gemessen. Prüfe die OpenWrt-Adresse oder das Standardgateway und ob der Router Ping erlaubt."]],
+  ["De meting naar de router vertoont verlies of pieken. Controleer de kabel en switchpoort van Home Assistant. Gebruikt Home Assistant wifi of mesh, test dan ook via een kabel.",["The router test shows loss or spikes. Check the Home Assistant cable and switch port. If Home Assistant uses Wi-Fi or mesh, also test over Ethernet.","La prueba al router muestra pérdidas o picos. Revisa el cable y el puerto del switch de Home Assistant. Si Home Assistant usa wifi o malla, prueba también por Ethernet.","Die Messung zum Router zeigt Verluste oder Spitzen. Prüfe Kabel und Switch-Port von Home Assistant. Bei WLAN oder Mesh teste zusätzlich per Ethernet."]],
+  ["Een TCP-verbinding lukte, terwijl beide internetdoelen geen pingantwoord gaven. ICMP kan onderweg worden gefilterd.",["A TCP connection succeeded while neither internet target replied to ping. ICMP may be filtered along the path.","Se pudo establecer una conexión TCP, pero ninguno de los destinos de internet respondió al ping. Puede haber un filtro ICMP en la ruta.","Eine TCP-Verbindung war möglich, während beide Internetziele nicht auf Ping antworteten. ICMP kann unterwegs gefiltert werden."]],
+  ["Geen van beide internetdoelen was via ping of TCP bereikbaar tijdens de test. Controleer de WAN-status van OpenWrt, de modemverbinding en de logboeken rond dit tijdstip.",["Neither internet target could be reached by ping or TCP during the test. Check OpenWrt WAN status, the modem link and logs around this time.","Ningún destino de internet respondió por ping ni TCP durante la prueba. Revisa el estado WAN de OpenWrt, la conexión del módem y los registros de ese momento.","Keines der Internetziele war per Ping oder TCP erreichbar. Prüfe den WAN-Status in OpenWrt, den Modem-Link und die Protokolle zu diesem Zeitpunkt."]],
+  ["Beide internetdoelen vertonen verlies of pieken. Vergelijk met de routermeting en kijk in Live of upload of download rond die tijd piekte. Blijven de afwijkingen terugkomen terwijl de router stabiel meet, controleer dan de modem- en WAN-logboeken.",["Both internet targets show loss or spikes. Compare with the router results and check Live for upload or download spikes. If the issues recur while the router tests cleanly, check the modem and WAN logs.","Ambos destinos de internet muestran pérdidas o picos. Compara con el router y busca picos de tráfico en En directo. Si el problema se repite con el router estable, revisa los registros del módem y la WAN.","Beide Internetziele zeigen Verluste oder Spitzen. Vergleiche mit der Routermessung und prüfe Live auf Übertragungsspitzen. Wenn das bei stabiler Routermessung wiederkehrt, prüfe Modem- und WAN-Protokolle."]],
+  ["De twee internetdoelen geven verschillende resultaten. Herhaal de test om te zien of steeds hetzelfde doel afwijkt.",["The two internet targets show different results. Repeat the test to see if the same target keeps showing issues.","Los dos destinos de internet muestran resultados distintos. Repite la prueba para ver si siempre falla el mismo destino.","Die beiden Internetziele liefern unterschiedliche Ergebnisse. Wiederhole den Test und prüfe, ob immer dasselbe Ziel auffällt."]],
+  ["Internet via IP was bereikbaar, terwijl een of meer DNS-opvragingen mislukten. Controleer welke DNS-server Home Assistant gebruikt. Gebruikt die AdGuard Home, kijk dan naar mislukte queries en upstream-fouten.",["An internet IP was reachable, while one or more DNS lookups failed. Check which DNS server Home Assistant uses. If it uses AdGuard Home, look for failed queries and upstream errors.","Se pudo acceder a una IP de internet, pero fallaron consultas DNS. Comprueba qué servidor DNS utiliza Home Assistant. Si usa AdGuard Home, revisa las consultas fallidas y los errores de los servidores DNS ascendentes.","Eine Internet-IP war erreichbar, während DNS-Abfragen fehlschlugen. Prüfe den DNS-Server von Home Assistant. Bei AdGuard Home sieh nach fehlgeschlagenen Abfragen und Upstream-Fehlern."]],
+  ["Een of meer DNS-opvragingen mislukten. Controleer eerst de bereikbaarheid van internet en herhaal daarna de test.",["One or more DNS lookups failed. Check internet reachability first, then repeat the test.","Fallaron una o más consultas DNS. Comprueba primero el acceso a internet y repite la prueba.","Eine oder mehrere DNS-Abfragen schlugen fehl. Prüfe zuerst die Internetverbindung und wiederhole dann den Test."]],
+  ["DNS reageerde traag tijdens deze meting. Controleer de responstijden van je DNS-server en eventuele upstream-servers.",["DNS was slow during this test. Check response times on your DNS server and any upstream servers.","El DNS respondió lentamente. Comprueba los tiempos de respuesta de tu servidor DNS y de los servidores ascendentes.","DNS reagierte während dieses Tests langsam. Prüfe die Antwortzeiten deines DNS-Servers und seiner Upstream-Server."]],
+  ["Tijdens deze meting zijn geen duidelijke afwijkingen gevonden. Herhaal de uitgebreide test op het moment dat je de storing merkt.",["No clear issues appeared during this test. Run the extended test again when you notice the problem.","No se detectaron anomalías claras en esta medición. Repite la prueba ampliada cuando notes el problema.","Bei dieser Messung sind keine deutlichen Auffälligkeiten aufgetreten. Wiederhole den ausführlichen Test, wenn das Problem auftritt."]],
   ["Dashboard downloaden mislukt.",["Could not download the dashboard.","No se pudo descargar el panel.","Das Dashboard konnte nicht heruntergeladen werden."]],
   ["Home Assistant-installatie controleren",["Check Home Assistant setup","Comprobar la instalación de Home Assistant","Home-Assistant-Einrichtung prüfen"]],
   ["Home Assistant-installatie",["Home Assistant setup","Instalación de Home Assistant","Home-Assistant-Einrichtung"]],
@@ -336,7 +374,7 @@ const embeddedCard = pageUrl.searchParams.get("card");
 const embeddedKind = pageUrl.searchParams.get("kind");
 if (embeddedCards.has(embeddedCard)) document.body.dataset.dashboardCard = embeddedCard;
 let kind = embeddedCard === "live" ? "live" : embeddedKind;
-if (!Object.hasOwn(views, kind) && kind !== "backup" && kind !== "live") kind = "host";
+if (!Object.hasOwn(views, kind) && !["backup", "live", "stability"].includes(kind)) kind = "host";
 const livePanel = el("live-panel");
 for (const button of document.querySelectorAll("[data-kind]")) {
   button.setAttribute("aria-pressed", String(button.dataset.kind === kind));
@@ -1179,6 +1217,117 @@ el("restore-form").addEventListener("submit", async event => {
   }
 });
 
+const stabilityPanel = el("stability-panel");
+const stabilityHistory = el("stability-history");
+const stabilityStatus = el("stability-status");
+const stabilityStart = el("stability-start");
+const stabilityTime = new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeStyle: "medium"});
+const stabilityAdvice = {
+  router_missing: "Geen antwoorden van de router gemeten. Controleer het OpenWrt-adres of de standaardgateway en kijk of de router ping toestaat.",
+  lan_unstable: "De meting naar de router vertoont verlies of pieken. Controleer de kabel en switchpoort van Home Assistant. Gebruikt Home Assistant wifi of mesh, test dan ook via een kabel.",
+  icmp_unavailable: "Een TCP-verbinding lukte, terwijl beide internetdoelen geen pingantwoord gaven. ICMP kan onderweg worden gefilterd.",
+  internet_unreachable: "Geen van beide internetdoelen was via ping of TCP bereikbaar tijdens de test. Controleer de WAN-status van OpenWrt, de modemverbinding en de logboeken rond dit tijdstip.",
+  wan_unstable: "Beide internetdoelen vertonen verlies of pieken. Vergelijk met de routermeting en kijk in Live of upload of download rond die tijd piekte. Blijven de afwijkingen terugkomen terwijl de router stabiel meet, controleer dan de modem- en WAN-logboeken.",
+  one_target: "De twee internetdoelen geven verschillende resultaten. Herhaal de test om te zien of steeds hetzelfde doel afwijkt.",
+  dns_failed: "Internet via IP was bereikbaar, terwijl een of meer DNS-opvragingen mislukten. Controleer welke DNS-server Home Assistant gebruikt. Gebruikt die AdGuard Home, kijk dan naar mislukte queries en upstream-fouten.",
+  dns_and_internet: "Een of meer DNS-opvragingen mislukten. Controleer eerst de bereikbaarheid van internet en herhaal daarna de test.",
+  dns_slow: "DNS reageerde traag tijdens deze meting. Controleer de responstijden van je DNS-server en eventuele upstream-servers.",
+  stable: "Tijdens deze meting zijn geen duidelijke afwijkingen gevonden. Herhaal de uitgebreide test op het moment dat je de storing merkt.",
+};
+let stabilityRuns = [];
+let stabilityBusy = false;
+
+function renderStability() {
+  const run = stabilityRuns.find(item => item.started_at === stabilityHistory.value);
+  el("stability-results").hidden = !run;
+  if (!run) return;
+  const duration = value => value == null ? "—" : t("{value} ms", {value: format.format(value)});
+  const names = {router: t("Router of gateway"), cloudflare: "Cloudflare", google: "Google"};
+  const rows = run.targets.map(({id, address, ping, tcp}) => {
+    const row = document.createElement("tr");
+    const label = document.createElement("th");
+    label.scope = "row";
+    label.textContent = address ? names[id] + " · " + address : names[id];
+    row.append(label);
+    for (const value of [
+      ping ? ping.received + "/" + ping.sent : "—",
+      ping ? t("{value}%", {value: format.format(ping.loss_pct)}) : "—",
+      duration(ping?.avg_ms), duration(ping?.max_ms), duration(ping?.jitter_ms),
+      tcp === undefined ? "—" : t(tcp ? "Bereikbaar" : "Geen TCP-verbinding"),
+    ]) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+    return row;
+  });
+  el("stability-rows").replaceChildren(...rows);
+  el("stability-advice").replaceChildren(...run.advice.map(code => {
+    const item = document.createElement("li");
+    item.textContent = t(stabilityAdvice[code]);
+    return item;
+  }));
+  const dns = run.dns;
+  el("stability-dns").textContent = t("DNS via Home Assistant · {received}/{sent} geslaagd · gemiddeld {average} · piek {peak}", {
+    received: dns.received, sent: dns.sent, average: duration(dns.avg_ms), peak: duration(dns.max_ms),
+  });
+}
+
+stabilityHistory.addEventListener("change", renderStability);
+
+async function loadStability() {
+  if (dashboardPage.hidden || stabilityPanel.hidden || stabilityBusy) return;
+  stabilityBusy = true;
+  try {
+    const response = await fetch("./api/network-stability");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    const selected = stabilityHistory.value;
+    if (JSON.stringify(data.history) !== JSON.stringify(stabilityRuns)) {
+      const followLatest = selected === stabilityRuns[0]?.started_at;
+      stabilityRuns = data.history;
+      stabilityHistory.replaceChildren(...stabilityRuns.map(run => {
+        const option = document.createElement("option");
+        option.value = run.started_at;
+        option.textContent = stabilityTime.format(new Date(run.started_at));
+        option.selected = !followLatest && run.started_at === selected;
+        return option;
+      }));
+      renderStability();
+    }
+    stabilityStart.disabled = Boolean(data.active);
+    stabilityStatus.textContent = data.active ? t("Netwerktest loopt…")
+      : data.error ? t("De netwerktest of het opslaan van het resultaat is mislukt. Bekijk het app-logboek.")
+      : stabilityRuns.length ? "" : t("Nog geen netwerktest uitgevoerd.");
+  } catch {
+    stabilityStatus.textContent = t("Netwerkmetingen ophalen mislukt.");
+    stabilityStart.disabled = false;
+  } finally {
+    stabilityBusy = false;
+  }
+}
+
+el("stability-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (stabilityBusy || stabilityStart.disabled) return;
+  stabilityStart.disabled = true;
+  stabilityBusy = true;
+  try {
+    const mode = new URLSearchParams({mode: el("stability-mode").value});
+    const response = await fetch("./api/network-stability?" + mode, {
+      method: "POST", headers: {"X-HA-Bandwidth-Stability": "1"},
+    });
+    if (!response.ok && response.status !== 409) throw new Error("HTTP " + response.status);
+    stabilityBusy = false;
+    await loadStability();
+  } catch {
+    stabilityStatus.textContent = t("Netwerktest starten mislukt.");
+    stabilityStart.disabled = false;
+  } finally {
+    stabilityBusy = false;
+  }
+});
+
 async function load() {
   const id = ++request;
   const backup = kind === "backup";
@@ -1186,8 +1335,14 @@ async function load() {
   const live = kind === "live";
   const enteringLive = live && livePanel.hidden;
   livePanel.hidden = !live;
-  el("measurement-panel").hidden = backup || live;
-  el("status").hidden = live;
+  const stability = kind === "stability";
+  stabilityPanel.hidden = !stability;
+  el("measurement-panel").hidden = backup || live || stability;
+  el("status").hidden = live || stability;
+  if (stability) {
+    await loadStability();
+    return;
+  }
   if (live) {
     if (enteringLive) loadLive();
     return;
@@ -1839,11 +1994,13 @@ async function loadLive() {
   } finally { liveBusy = false; }
 }
 const liveTimer = setInterval(loadLive, 5000);
+const stabilityTimer = setInterval(loadStability, 2500);
 
 const timer = setInterval(load, 30000);
 return () => {
   clearInterval(timer);
   clearInterval(liveTimer);
+  clearInterval(stabilityTimer);
   unsubscribe?.();
 };
 }
