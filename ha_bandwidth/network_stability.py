@@ -16,11 +16,13 @@ from pathlib import Path
 from statistics import mean
 from urllib.parse import urlsplit
 
+import nextdns_probe
 
-MODES = {"quick": 15, "extended": 60}
+MODES = {"current": 8, "quick": 15, "extended": 60}
 HISTORY_LIMIT = 30
-INTERNET = {"cloudflare": "1.1.1.1", "google": "8.8.8.8"}
-DNS_NAMES = ("www.cloudflare.com.", "www.google.com.")
+CURRENT_MAX_AGE = 300
+INTERNET = {"cloudflare": "1.1.1.1", "quad9": "9.9.9.9"}
+DNS_NAMES = nextdns_probe.DNS_NAMES
 DNS_PROBE = """
 import socket
 import sys
@@ -31,7 +33,7 @@ socket.getaddrinfo(sys.argv[1], None)
 print((time.monotonic() - started) * 1000)
 """
 PING_COUNTS = re.compile(r"(\d+) packets transmitted, (\d+) (?:packets )?received")
-PING_RTT = re.compile(r"\b(?:icmp_)?seq=(\d+)\b[^\n]*?\btime[=<]([\d.]+)\s*ms")
+PING_RTT = re.compile(r"\b(icmp_)?seq=(\d+)\b[^\n]*?\btime[=<]([\d.]+)\s*ms")
 
 
 def now():
@@ -70,13 +72,15 @@ def measure_ping(address, count):
     sent, received = map(int, totals.groups())
     if sent == 0:
         return None
-    samples = {int(seq): float(ms) for seq, ms in PING_RTT.findall(result.stdout)}
+    # BusyBox counts from zero, iputils labels its first packet icmp_seq=1.
+    samples = {int(seq) - bool(iputils): float(ms) for iputils, seq, ms in PING_RTT.findall(result.stdout)}
     differences = [abs(ms - samples[seq - 1]) for seq, ms in samples.items() if seq - 1 in samples]
     return {
         "sent": sent, "received": received, "loss_pct": round((sent - received) * 100 / sent, 1),
         "avg_ms": round(mean(samples.values()), 2) if samples else None,
         "max_ms": round(max(samples.values()), 2) if samples else None,
         "jitter_ms": round(mean(differences), 2) if differences else None,
+        "samples_ms": [samples.get(seq) for seq in range(sent)],
     }
 
 
@@ -141,18 +145,42 @@ def recommendations(targets, dns):
     return ["stable"]
 
 
-def run_measurement(openwrt_url, count):
+def measure_nextdns(profile, method):
+    try:
+        result = subprocess.run([sys.executable, nextdns_probe.__file__, profile, method],
+                                capture_output=True, text=True, timeout=12, check=True)
+        return json.loads(result.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {"method": method, "sent": len(DNS_NAMES), "received": 0, "avg_ms": None, "max_ms": None}
+
+
+def run_measurement(openwrt_url, count, profile=""):
     router = router_target(openwrt_url)
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=10) as pool:
         gateway = pool.submit(measure_ping, router, count) if router else None
         pings = {name: pool.submit(measure_ping, address, count) for name, address in INTERNET.items()}
         tcp = {name: pool.submit(measure_tcp, address) for name, address in INTERNET.items()}
         dns_result = pool.submit(measure_dns, count)
+        nextdns = [pool.submit(measure_nextdns, profile, method) for method in nextdns_probe.METHODS] if profile else []
         targets = [{"id": "router", "address": router, "ping": gateway.result() if gateway else None}]
         targets.extend({"id": name, "address": address, "ping": pings[name].result(), "tcp": tcp[name].result()}
                        for name, address in INTERNET.items())
         dns = dns_result.result()
-    return {"targets": targets, "dns": dns, "advice": recommendations(targets, dns)}
+        protocols = [future.result() for future in nextdns]
+    advice = recommendations(targets, dns)
+    if protocols:
+        doh, dot, *_ = protocols
+        system_ok = dns["received"] == dns["sent"]
+        doh_ok = doh["received"] == doh["sent"]
+        if not system_ok and doh_ok:
+            advice.append("nextdns_system")
+        if system_ok and not doh_ok:
+            advice.append("nextdns_doh")
+        if doh_ok and dot["received"] < dot["sent"]:
+            advice.append("nextdns_dot")
+        if len(advice) > 1 and advice[0] == "stable":
+            advice.pop(0)
+    return {"targets": targets, "dns": dns, "nextdns": protocols, "advice": advice}
 
 
 class NetworkStability:
@@ -176,20 +204,28 @@ class NetworkStability:
         with self.lock:
             return {"active": self.active, "history": list(self.history), "error": self.error}
 
-    def start(self, mode, openwrt_url):
+    def start(self, mode, openwrt_url, profile=""):
         with self.lock:
             if self.active:
                 return False
+            if mode == "current" and self.history:
+                finished = self.history[0].get("finished_at", "")
+                try:
+                    age = (datetime.now(UTC) - datetime.fromisoformat(finished)).total_seconds()
+                except (TypeError, ValueError):
+                    age = CURRENT_MAX_AGE
+                if age < CURRENT_MAX_AGE:
+                    return False
             run = {"mode": mode, "started_at": now()}
-            worker = threading.Thread(target=self._run, args=(run, openwrt_url), daemon=True)
+            worker = threading.Thread(target=self._run, args=(run, openwrt_url, profile), daemon=True)
             worker.start()
             self.active = run
             self.error = None
             return True
 
-    def _run(self, run, openwrt_url):
+    def _run(self, run, openwrt_url, profile):
         try:
-            result = run_measurement(openwrt_url, MODES[run["mode"]])
+            result = run_measurement(openwrt_url, MODES[run["mode"]], profile)
             entry = {**run, **result, "finished_at": now()}
             with self.lock:
                 self.history = [entry, *self.history[:HISTORY_LIMIT - 1]]

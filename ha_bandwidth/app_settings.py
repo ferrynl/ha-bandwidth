@@ -10,6 +10,7 @@ import os
 from datetime import date
 
 import adguard
+from nextdns_probe import profile_id
 from budget import SOURCES
 
 RETENTION_RANGE = (30, 3650)
@@ -46,6 +47,9 @@ def load(path):
     settings = {}
     if whole(data.get("retention_days"), *RETENTION_RANGE):
         settings["retention_days"] = data["retention_days"]
+    nextdns = profile_id(data.get("nextdns_profile"))
+    if nextdns:
+        settings["nextdns_profile"] = nextdns
     if data.get("hourly_days") == 0 or whole(data.get("hourly_days"), *HOURLY_RANGE):
         settings["hourly_days"] = data["hourly_days"]
     saved = data.get("adguard")

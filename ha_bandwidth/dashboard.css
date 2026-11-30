@@ -19,6 +19,21 @@ nav,.controls,.section-head{display:flex;gap:.45rem;align-items:center;flex-wrap
 #stability-panel select{max-width:100%;font:inherit;color:var(--text);padding:.45em .75em;border:1px solid var(--line);background:#15243a;border-radius:9px}
 #stability-advice{padding-inline-start:1.3rem}
 #stability-advice li + li{margin-top:.45rem}
+.stability-overview,.stability-charts{display:grid;gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(min(14rem,100%),1fr))}
+.stability-overview article,.stability-charts figure{border:1px solid var(--line);border-radius:.8rem;padding:.8rem;margin:0;min-width:0}
+.stability-overview h4{margin:0 0 .3rem}
+.stability-overview p{margin:.2rem 0}
+.stability-state-good{color:#8ae5b0}
+.stability-state-warn{color:#ffd099}
+.stability-settings{margin:.8rem 0 1.2rem}
+.stability-settings summary{cursor:pointer}
+#stability-nextdns-form{justify-content:flex-start;gap:.6rem}
+#stability-nextdns{width:9ch;font:inherit;color:var(--text);background:#15243a;border:1px solid var(--line);border-radius:9px;padding:.45em}
+.stability-charts{grid-template-columns:repeat(auto-fit,minmax(min(22rem,100%),1fr));margin:1rem 0}
+.stability-charts figcaption{font-weight:700}
+.stability-charts svg{display:block;width:100%;height:auto;margin-top:.55rem;color:var(--text)}
+.stability-chart-key{display:flex;flex-wrap:wrap;gap:.5rem .8rem;font-size:.82rem}
+.stability-chart-key span::before{content:"";display:inline-block;width:.85rem;height:.18rem;margin-inline-end:.35rem;background:var(--series-color);vertical-align:middle}
 #dashboard-nav{margin-bottom:1rem}
 #dashboard-nav button{min-height:44px}
 button,input{font:inherit;color:var(--text);padding:.45em .75em;border:1px solid var(--line);background:#15243a;border-radius:9px}

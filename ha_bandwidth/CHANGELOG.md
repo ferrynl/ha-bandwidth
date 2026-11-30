@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0
+
+- **Netwerkstabiliteit** toont nu de laatste status van lokaal netwerk, internet en DNS, een pinggrafiek per test en pakketverlies over eerdere metingen. Actuele metingen worden vernieuwd zolang het tabblad zichtbaar is.
+- Stel een **NextDNS-profiel-ID** in om DNS-over-HTTPS, DNS-over-TLS en beide IPv6-adressen rechtstreeks te testen en de uitkomst naast de resolver van Home Assistant te leggen. Quad9 vervangt Google als tweede internetmeetpunt.
+
 ## 0.18.0
 
 - Nieuw tabblad **Netwerkstabiliteit** met een snelle en een uitgebreide test vanaf Home Assistant. Bekijk pakketverlies, vertraging, pieken en jitter naar je router en twee internetdoelen. De test controleert ook DNS en vergelijkt ping met TCP-bereikbaarheid.

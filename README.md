@@ -35,7 +35,9 @@ Op **Apparaten** verbindt het diagram internet, OpenWrt en de apparaten die de r
 
 ## Netwerkstabiliteit
 
-Open **Netwerkstabiliteit** in het dashboard en kies een snelle test of een uitgebreide meting van ongeveer één minuut. De test meet vanaf Home Assistant naar het LAN-adres van OpenWrt of de IPv4-standaardgateway en naar Cloudflare en Google. Per pingdoel zie je het aantal antwoorden, pakketverlies, gemiddelde vertraging, piek en jitter. Een aparte TCP-controle op poort 443 helpt bij het interpreteren van doelen die niet op ping antwoorden. De DNS-test gebruikt de actieve resolver van de add-on.
+Open **Netwerkstabiliteit** in het dashboard. Zolang dit tabblad zichtbaar is, vernieuwt de app metingen ouder dan vijf minuten. Je kunt ook zelf een snelle test of een uitgebreide meting van ongeveer één minuut starten. De test meet vanaf Home Assistant naar het LAN-adres van OpenWrt of de IPv4-standaardgateway en naar Cloudflare en Quad9. De grafieken tonen ping per seconde tijdens de test en pakketverlies voor bewaarde testmomenten. In de tabel staan ook de gemiddelde vertraging, piek, jitter en een TCP-controle op poort 443.
+
+Gebruik **NextDNS instellen** om je profiel-ID op te slaan. De app test je profiel rechtstreeks via DNS-over-HTTPS, DNS-over-TLS en de twee profielspecifieke IPv6-adressen. De test van de actieve resolver van Home Assistant gebruikt dezelfde domeinnamen en verschijnt apart, zodat je de twee routes kunt vergelijken. Een mislukte IPv6-test kan betekenen dat de Home Assistant-host geen IPv6-route heeft.
 
 Bij verlies of vertraging geeft het dashboard advies over de verbinding naar de router, WAN of DNS. Pak bij een terugkerende storing de uitgebreide test erbij terwijl het probleem speelt en vergelijk met een eerder meetmoment. De laatste 30 testrondes worden bewaard in de appgegevens, ook na een herstart.
 

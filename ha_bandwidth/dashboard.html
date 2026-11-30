@@ -54,6 +54,10 @@
   <section class="card" id="stability-panel" hidden aria-labelledby="stability-title">
     <h2 id="stability-title">Netwerkstabiliteit</h2>
     <p>De test meet vanaf Home Assistant. Heb je vooral problemen op wifi? Vergelijk de resultaten met een test op het apparaat dat last heeft.</p>
+    <h3>Huidige netwerkstatus</h3>
+    <p id="stability-current-time"></p>
+    <small>Metingen ouder dan vijf minuten worden automatisch vernieuwd zolang dit tabblad open is.</small>
+    <div class="stability-overview" id="stability-overview"></div>
     <form id="stability-form" class="controls">
       <label for="stability-mode">Testduur</label>
       <select id="stability-mode">
@@ -63,17 +67,39 @@
       <button id="stability-start" type="submit">Start netwerktest</button>
     </form>
     <p id="stability-status" role="status"></p>
+    <details class="stability-settings">
+      <summary>NextDNS instellen</summary>
+      <form id="stability-nextdns-form" class="controls">
+        <label for="stability-nextdns">NextDNS-profiel-ID</label>
+        <input id="stability-nextdns" type="text" maxlength="6" pattern="[0-9a-fA-F]{6}" autocomplete="off" spellcheck="false">
+        <button type="submit">Opslaan</button>
+      </form>
+      <p>Met een profiel-ID test de app NextDNS via HTTPS, TLS en beide IPv6-adressen. De DNS van Home Assistant wordt apart gemeten.</p>
+      <p id="stability-nextdns-status" role="status"></p>
+    </details>
     <div id="stability-results" hidden>
       <label for="stability-history">Eerdere metingen</label>
       <select id="stability-history"></select>
       <h3>Advies op basis van de meting</h3>
       <ul id="stability-advice"></ul>
+      <div class="stability-charts">
+        <figure><figcaption>Ping tijdens deze test</figcaption><div id="stability-latency-chart"></div></figure>
+        <figure><figcaption>Pakketverlies over tijd</figcaption><div id="stability-loss-chart"></div></figure>
+      </div>
       <h3>Meetresultaten</h3>
       <div class="table-scroll"><table>
         <thead><tr><th scope="col">Doel</th><th scope="col">Antwoorden</th><th scope="col">Pakketverlies</th><th scope="col">Gemiddeld</th><th scope="col">Piek</th><th scope="col">Jitter</th><th scope="col">TCP 443 bij start</th></tr></thead>
         <tbody id="stability-rows"></tbody>
       </table></div>
       <p id="stability-dns"></p>
+      <section id="stability-nextdns-results" hidden>
+        <h3>NextDNS rechtstreeks</h3>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Protocol</th><th scope="col">Antwoorden</th><th scope="col">Gemiddeld</th><th scope="col">Piek</th></tr></thead>
+          <tbody id="stability-nextdns-rows"></tbody>
+        </table></div>
+        <p id="stability-ipv6-note" hidden>Beide IPv6-adressen gaven geen antwoord. Gebruik je NextDNS via IPv6, controleer dan de IPv6-route vanaf Home Assistant en uitgaand DNS-verkeer op poort 53.</p>
+      </section>
       <p>Jitter is het gemiddelde verschil in vertraging tussen opeenvolgende pingantwoorden.</p>
     </div>
   </section>
