@@ -3,6 +3,7 @@
 import ipaddress
 import json
 import logging
+from math import ceil
 import re
 import socket
 import subprocess
@@ -18,7 +19,8 @@ from urllib.parse import urlsplit
 
 import nextdns_probe
 
-MODES = {"current": 8, "quick": 15, "extended": 60}
+MODES = {"current": 8, "quick": 15, "extended": 60, "jitter": 120}
+SAMPLE_INTERVALS = {"jitter": 0.25}
 HISTORY_LIMIT = 30
 CURRENT_MAX_AGE = 300
 INTERNET = {"cloudflare": "1.1.1.1", "quad9": "9.9.9.9"}
@@ -59,11 +61,25 @@ def router_target(openwrt_url):
     return None
 
 
-def measure_ping(address, count):
+def percentile_95(values):
+    ordered = sorted(values)
+    return round(ordered[ceil(0.95 * len(ordered)) - 1], 2) if ordered else None
+
+
+def longest_loss(samples):
+    longest = consecutive = 0
+    for sample in samples:
+        consecutive = consecutive + 1 if sample is None else 0
+        longest = max(longest, consecutive)
+    return longest
+
+
+def measure_ping(address, count, interval=1):
+    deadline = ceil(count * interval) + 3
     try:
-        result = subprocess.run(["ping", "-n", "-c", str(count), "-i", "1", "-W", "2",
-                                 "-w", str(count + 3), address],
-                                capture_output=True, text=True, timeout=count + 5)
+        result = subprocess.run(["ping", "-n", "-c", str(count), "-i", str(interval), "-W", "2",
+                                 "-w", str(deadline), address],
+                                capture_output=True, text=True, timeout=deadline + 2)
     except (OSError, subprocess.TimeoutExpired):
         return None
     totals = PING_COUNTS.search(result.stdout)
@@ -73,14 +89,20 @@ def measure_ping(address, count):
     if sent == 0:
         return None
     # BusyBox counts from zero, iputils labels its first packet icmp_seq=1.
-    samples = {int(seq) - bool(iputils): float(ms) for iputils, seq, ms in PING_RTT.findall(result.stdout)}
-    differences = [abs(ms - samples[seq - 1]) for seq, ms in samples.items() if seq - 1 in samples]
+    indexed = {int(seq) - bool(iputils): float(ms) for iputils, seq, ms in PING_RTT.findall(result.stdout)}
+    series = [indexed.get(seq) for seq in range(sent)]
+    samples = [value for value in series if value is not None]
+    differences = [abs(current - previous) for previous, current in zip(series, series[1:])
+                   if previous is not None and current is not None]
     return {
         "sent": sent, "received": received, "loss_pct": round((sent - received) * 100 / sent, 1),
-        "avg_ms": round(mean(samples.values()), 2) if samples else None,
-        "max_ms": round(max(samples.values()), 2) if samples else None,
+        "avg_ms": round(mean(samples), 2) if samples else None,
+        "max_ms": round(max(samples), 2) if samples else None,
+        "p95_ms": percentile_95(samples),
         "jitter_ms": round(mean(differences), 2) if differences else None,
-        "samples_ms": [samples.get(seq) for seq in range(sent)],
+        "jitter_p95_ms": percentile_95(differences),
+        "max_loss_burst": longest_loss(series) if len(samples) == received else None,
+        "samples_ms": series,
     }
 
 
@@ -157,13 +179,14 @@ def measure_nextdns(profile, method, address=""):
         return failed
 
 
-def run_measurement(openwrt_url, count, profile="", ipv4=None):
+def run_measurement(openwrt_url, seconds, profile="", ipv4=None, interval=1):
     router = router_target(openwrt_url)
+    count = round(seconds / interval)
     with ThreadPoolExecutor(max_workers=12) as pool:
-        gateway = pool.submit(measure_ping, router, count) if router else None
-        pings = {name: pool.submit(measure_ping, address, count) for name, address in INTERNET.items()}
+        gateway = pool.submit(measure_ping, router, count, interval) if router else None
+        pings = {name: pool.submit(measure_ping, address, count, interval) for name, address in INTERNET.items()}
         tcp = {name: pool.submit(measure_tcp, address) for name, address in INTERNET.items()}
-        dns_result = pool.submit(measure_dns, count)
+        dns_result = pool.submit(measure_dns, seconds)
         nextdns = [pool.submit(measure_nextdns, profile, method) for method in nextdns_probe.METHODS] if profile else []
         nextdns += [pool.submit(measure_nextdns, "", method, address) for method, address in (ipv4 or {}).items()]
         targets = [{"id": "router", "address": router, "ping": gateway.result() if gateway else None}]
@@ -184,7 +207,7 @@ def run_measurement(openwrt_url, count, profile="", ipv4=None):
             advice.append("nextdns_dot")
         if len(advice) > 1 and advice[0] == "stable":
             advice.pop(0)
-    return {"targets": targets, "dns": dns, "nextdns": protocols, "advice": advice}
+    return {"targets": targets, "dns": dns, "nextdns": protocols, "advice": advice, "sample_interval": interval}
 
 
 class NetworkStability:
@@ -229,7 +252,8 @@ class NetworkStability:
 
     def _run(self, run, openwrt_url, profile, ipv4):
         try:
-            result = run_measurement(openwrt_url, MODES[run["mode"]], profile, ipv4)
+            mode = run["mode"]
+            result = run_measurement(openwrt_url, MODES[mode], profile, ipv4, SAMPLE_INTERVALS.get(mode, 1))
             entry = {**run, **result, "finished_at": now()}
             with self.lock:
                 self.history = [entry, *self.history[:HISTORY_LIMIT - 1]]

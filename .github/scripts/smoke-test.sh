@@ -2,6 +2,7 @@
 set -euo pipefail
 
 docker build -t bandwidth-smoke ha_bandwidth
+docker run --rm bandwidth-smoke python -c 'from network_stability import measure_ping; stats = measure_ping("127.0.0.1", 3, 0.25); assert stats and stats["received"] == 3, stats'
 trap 'docker logs bandwidth-smoke 2>&1 || true; docker rm -f bandwidth-smoke || true; docker network rm bandwidth-smoke || true; docker volume rm bandwidth-smoke || true' EXIT
 docker network create --subnet 172.30.32.0/24 bandwidth-smoke
 docker volume create bandwidth-smoke
