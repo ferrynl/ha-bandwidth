@@ -1,6 +1,7 @@
 import concurrent.futures
 import ipaddress
 import http.client
+from io import BytesIO
 import json
 import logging
 from logging.handlers import RotatingFileHandler
@@ -1035,7 +1036,7 @@ class Dashboard(BaseHTTPRequestHandler):
             with tempfile.TemporaryDirectory(dir=DATA) as directory:
                 target = Path(directory) / "upload.sqlite3"
                 with target.open("wb") as file:
-                    self.receive_backup(file)
+                    self.receive_body(file, MAX_BACKUP_SIZE)
                 with BACKUP_LOCK, closing(database()) as connection:
                     rescue = Path(directory) / "pre-restore.sqlite3"
                     restore(connection, target, rescue, PREVIOUS_BACKUP)
@@ -1053,11 +1054,12 @@ class Dashboard(BaseHTTPRequestHandler):
 
     def save_settings(self, change):
         try:
-            length = int(self.headers.get("Content-Length", ""))
-            if not 0 < length <= 1024 or self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+            if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
                 raise ValueError
             self.connection.settimeout(10)
-            body = json.loads(self.rfile.read(length))
+            buffer = BytesIO()
+            self.receive_body(buffer, 1024)
+            body = json.loads(buffer.getvalue())
         except (ValueError, OSError):
             self.send_json_error(400, "Ongeldig verzoek.")
             return
@@ -1087,11 +1089,11 @@ class Dashboard(BaseHTTPRequestHandler):
             return
         self.reply(b'{"ok":true}', "application/json")
 
-    def receive_backup(self, file):
+    def receive_body(self, file, limit):
         chunked = self.headers.get("Transfer-Encoding", "").lower() == "chunked"
         if not chunked and self.headers.get("Content-Length") is None:
             raise ValueError("Geen back-up ontvangen.")
-        remaining = MAX_BACKUP_SIZE
+        remaining = limit
 
         def copy(count):
             nonlocal remaining
@@ -1118,7 +1120,7 @@ class Dashboard(BaseHTTPRequestHandler):
                     raise ValueError("De upload is onvolledig.")
         else:
             copy(int(self.headers["Content-Length"]))
-        if remaining == MAX_BACKUP_SIZE:
+        if remaining == limit:
             raise ValueError("Het back-upbestand is leeg.")
 
     def send_json_error(self, code, message):

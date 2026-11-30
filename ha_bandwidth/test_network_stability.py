@@ -3,6 +3,7 @@ import tempfile
 import threading
 import time
 import unittest
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -156,3 +157,18 @@ class NetworkStabilityTest(unittest.TestCase):
             self.assertEqual(monitor.change_nextdns({"profile": ""}), (200, {"nextdns_profile": ""}))
             save.assert_called_with({"retention_days": 60})
             self.assertEqual(monitor.change_nextdns({"profile": "https://example.com"})[0], 400)
+
+    def test_chunked_settings_body_from_ingress(self):
+        import monitor
+
+        data = b'{"profile":"ab12cd"}'
+        request = Mock(headers={"Content-Type": "application/json", "Transfer-Encoding": "chunked"})
+        request.receive_body = lambda sink, limit: monitor.Dashboard.receive_body(request, sink, limit)
+        request.rfile = BytesIO(b"%x\r\n%s\r\n0\r\n\r\n" % (len(data), data))
+        change = Mock(return_value=(200, {"nextdns_profile": "ab12cd"}))
+        monitor.Dashboard.save_settings(request, change)
+        change.assert_called_once_with({"profile": "ab12cd"})
+        request.send_json_error.assert_not_called()
+        request.rfile = BytesIO(b"401\r\n")
+        monitor.Dashboard.save_settings(request, change)
+        request.send_json_error.assert_called_once_with(400, "Ongeldig verzoek.")
