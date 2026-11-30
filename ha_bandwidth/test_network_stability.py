@@ -1,4 +1,5 @@
 import subprocess
+import socket
 import tempfile
 import threading
 import time
@@ -42,6 +43,30 @@ class NetworkStabilityTest(unittest.TestCase):
             "doh": "dns.nextdns.io", "dot": "ab12cd.dns.nextdns.io",
             "ipv6_primary": "2a07:a8c0::ab:12cd", "ipv6_secondary": "2a07:a8c1::ab:12cd",
         })
+
+    def test_ipv4_queries_use_each_configured_udp_address(self):
+        for method, address in {"ipv4_primary": "45.90.28.101", "ipv4_secondary": "45.90.30.101"}.items():
+            with self.subTest(method=method), patch.object(nextdns_probe.socket, "socket") as factory:
+                connection = factory.return_value.__enter__.return_value
+                query = nextdns_probe.dns_query("example.com.")
+                nextdns_probe.exchange(method, address, "", query)
+                factory.assert_called_once_with(socket.AF_INET, socket.SOCK_DGRAM)
+                connection.connect.assert_called_once_with((address, 53))
+                connection.send.assert_called_once_with(query)
+
+    def test_ipv4_measurement_does_not_require_an_encrypted_profile(self):
+        ping = {"received": 15, "loss_pct": 0, "max_ms": 10, "jitter_ms": 2}
+        lookup = {"sent": 2, "received": 2, "max_ms": 20}
+        ipv4 = {"ipv4_primary": "45.90.28.101", "ipv4_secondary": "45.90.30.101"}
+        with (patch.object(stability, "router_target", return_value="192.168.1.1"),
+              patch.object(stability, "measure_ping", return_value=ping),
+              patch.object(stability, "measure_tcp", return_value=True),
+              patch.object(stability, "measure_dns", return_value=lookup),
+              patch.object(stability, "measure_nextdns", side_effect=lambda _profile, method, address:
+                           {**lookup, "method": method, "address": address}) as probe):
+            result = stability.run_measurement("", 15, ipv4=ipv4)
+        self.assertEqual(probe.call_count, 2)
+        self.assertEqual({row["method"]: row["address"] for row in result["nextdns"]}, ipv4)
 
     def test_advice_compares_home_assistant_dns_with_nextdns(self):
         ping = {"received": 15, "loss_pct": 0, "max_ms": 10, "jitter_ms": 2}
@@ -95,7 +120,7 @@ class NetworkStabilityTest(unittest.TestCase):
         release = threading.Event()
         result = {"advice": ["stable"], "targets": [], "dns": {}}
 
-        def measure(_url, count, _profile):
+        def measure(_url, count, _profile, _ipv4):
             release.wait(2)
             self.assertEqual(count, 60)
             return result
@@ -145,18 +170,24 @@ class NetworkStabilityTest(unittest.TestCase):
             monitor.Dashboard.do_POST(request)
             self.assertEqual(request.reply.call_args.args[2], 202)
             service.start.assert_called_with("extended", monitor.SETTINGS.get("openwrt_url", ""),
-                                             monitor.load_app_settings().get("nextdns_profile", ""))
+                                             monitor.load_app_settings().get("nextdns_profile", ""),
+                                             monitor.load_app_settings().get("nextdns_ipv4", {}))
 
     def test_nextdns_profile_is_saved_and_can_be_cleared(self):
         import monitor
 
         with (patch.object(monitor, "load_app_settings", return_value={"retention_days": 60}),
               patch.object(monitor, "save_app_settings") as save):
-            self.assertEqual(monitor.change_nextdns({"profile": "AB12CD"}), (200, {"nextdns_profile": "ab12cd"}))
+            self.assertEqual(monitor.change_nextdns({"profile": "AB12CD"}), (200, {"nextdns_profile": "ab12cd", "nextdns_ipv4": {}}))
             save.assert_called_with({"retention_days": 60, "nextdns_profile": "ab12cd"})
-            self.assertEqual(monitor.change_nextdns({"profile": ""}), (200, {"nextdns_profile": ""}))
+            self.assertEqual(monitor.change_nextdns({"profile": ""}), (200, {"nextdns_profile": "", "nextdns_ipv4": {}}))
             save.assert_called_with({"retention_days": 60})
             self.assertEqual(monitor.change_nextdns({"profile": "https://example.com"})[0], 400)
+            ipv4 = {"ipv4_primary": "45.90.28.101", "ipv4_secondary": "45.90.30.101"}
+            self.assertEqual(monitor.change_nextdns({"profile": "", "ipv4": ipv4}),
+                             (200, {"nextdns_profile": "", "nextdns_ipv4": ipv4}))
+            save.assert_called_with({"retention_days": 60, "nextdns_ipv4": ipv4})
+            self.assertEqual(monitor.change_nextdns({"profile": "", "ipv4": {"ipv4_primary": "127.0.0.1"}})[0], 400)
 
     def test_chunked_settings_body_from_ingress(self):
         import monitor

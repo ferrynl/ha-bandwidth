@@ -35,7 +35,7 @@ from topology import router_topology
 from budget import BYTES_PER_GB, cycle_bounds, settings as budget_settings, status as evaluate_budget
 from live_monitor import LiveMonitor
 from network_stability import MODES as STABILITY_MODES, NetworkStability
-from nextdns_probe import profile_id
+from nextdns_probe import IPV4_RANGES, ipv4_address, profile_id
 from destinations import AppDestinations, NetworkCapture, PROTOCOLS, bridge_apps
 from modem import DirectZyxel, modem_reading
 from openwrt import OpenWrt, hosts_by_ip
@@ -839,13 +839,24 @@ def change_nextdns(body):
     profile = profile_id(value)
     if not profile and value != "":
         return 400, {"error": "Vul de zes tekens van je NextDNS-profiel in."}
+    addresses = body.get("ipv4", {})
+    if not isinstance(addresses, dict) or addresses.keys() - IPV4_RANGES.keys():
+        return 400, {"error": "Vul geldige IPv4-adressen van NextDNS in."}
+    ipv4 = {method: ipv4_address(method, address) for method, address in addresses.items()}
+    if any(addresses[method] != "" and not address for method, address in ipv4.items()):
+        return 400, {"error": "Vul geldige IPv4-adressen van NextDNS in."}
     with SETTINGS_LOCK:
         settings = load_app_settings()
         settings.pop("nextdns_profile", None)
         if profile:
             settings["nextdns_profile"] = profile
+        saved_ipv4 = {**settings.get("nextdns_ipv4", {}), **ipv4}
+        saved_ipv4 = {method: address for method, address in saved_ipv4.items() if address}
+        settings.pop("nextdns_ipv4", None)
+        if saved_ipv4:
+            settings["nextdns_ipv4"] = saved_ipv4
         save_app_settings(settings)
-    return 200, {"nextdns_profile": profile}
+    return 200, {"nextdns_profile": profile, "nextdns_ipv4": saved_ipv4}
 
 
 class Dashboard(BaseHTTPRequestHandler):
@@ -855,7 +866,9 @@ class Dashboard(BaseHTTPRequestHandler):
             return
         url = urlsplit(self.path)
         if url.path == "/api/network-stability":
-            state = {**STABILITY.snapshot(), "nextdns_profile": load_app_settings().get("nextdns_profile", "")}
+            settings = load_app_settings()
+            state = {**STABILITY.snapshot(), "nextdns_profile": settings.get("nextdns_profile", ""),
+                     "nextdns_ipv4": settings.get("nextdns_ipv4", {})}
             self.reply(json.dumps(state).encode(), "application/json")
             return
         if url.path == "/api/ipinfo":
@@ -1004,9 +1017,11 @@ class Dashboard(BaseHTTPRequestHandler):
                 self.send_error(403)
                 return
             mode = parse_qs(url.query).get("mode", [""])[0]
+            settings = load_app_settings()
             if mode not in STABILITY_MODES:
                 self.send_json_error(400, "Kies een geldige testduur.")
-            elif not STABILITY.start(mode, SETTINGS.get("openwrt_url", ""), load_app_settings().get("nextdns_profile", "")):
+            elif not STABILITY.start(mode, SETTINGS.get("openwrt_url", ""), settings.get("nextdns_profile", ""),
+                                     settings.get("nextdns_ipv4", {})):
                 self.send_json_error(409, "Er loopt al een netwerktest.")
             else:
                 self.reply(b'{"ok":true}', "application/json", 202)

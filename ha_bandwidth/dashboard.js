@@ -3,6 +3,10 @@ export function mountDashboard(document, fetch, pageUrl, shared) {
 const locales = {nl: "nl-NL", en: "en-GB", es: "es-ES", de: "de-DE"};
 const translationColumn = {en: 0, es: 1, de: 2};
 const translations = new Map([
+  ["IPv4 DNS-server 1",["IPv4 DNS server 1","Servidor DNS IPv4 1","IPv4-DNS-Server 1"]],
+  ["IPv4 DNS-server 2",["IPv4 DNS server 2","Servidor DNS IPv4 2","IPv4-DNS-Server 2"]],
+  ["Vul de IPv4-adressen uit je NextDNS-configuratie in om per server gewone DNS via UDP-poort 53 te testen.",["Enter the IPv4 addresses from your NextDNS setup to test plain DNS over UDP port 53 on each server.","Introduce las direcciones IPv4 de NextDNS para probar el DNS normal mediante el puerto UDP 53 de cada servidor.","Gib die IPv4-Adressen aus deiner NextDNS-Konfiguration ein, um klassisches DNS über UDP-Port 53 je Server zu testen."]],
+  ["Vul geldige IPv4-adressen van NextDNS in.",["Enter valid NextDNS IPv4 addresses.","Introduce direcciones IPv4 válidas de NextDNS.","Gib gültige IPv4-Adressen von NextDNS ein."]],
   ["Beide IPv6-adressen gaven geen antwoord. Gebruik je NextDNS via IPv6, controleer dan de IPv6-route vanaf Home Assistant en uitgaand DNS-verkeer op poort 53.",["Neither IPv6 address replied. If you use NextDNS over IPv6, check the IPv6 route from Home Assistant and outbound DNS on port 53.","Ninguna dirección IPv6 respondió. Si usas NextDNS mediante IPv6, comprueba la ruta desde Home Assistant y las consultas salientes en el puerto 53.","Keine IPv6-Adresse antwortete. Bei NextDNS über IPv6 prüfe die IPv6-Route ab Home Assistant und ausgehendes DNS an Port 53."]],
   ["Huidige netwerkstatus",["Current network status","Estado actual de la red","Aktueller Netzwerkstatus"]],
   ["NextDNS instellen",["Set up NextDNS","Configurar NextDNS","NextDNS einrichten"]],
@@ -1268,12 +1272,19 @@ const stabilityAdvice = {
 let stabilityRuns = [];
 let stabilityBusy = false;
 let nextdnsProfile;
+let nextdnsIpv4 = {};
 let lastAutomaticCheck = 0;
 const stabilityFreshness = 300000;
 const nextdnsInput = el("stability-nextdns");
+const ipv4Inputs = {
+  ipv4_primary: el("stability-ipv4-primary"), ipv4_secondary: el("stability-ipv4-secondary"),
+};
 const stabilityNames = {router: t("Router of gateway"), cloudflare: "Cloudflare", quad9: "Quad9", google: "Google"};
 const stabilityColors = {router: "#65e1ad", cloudflare: "#76bbff", quad9: "#f4be68", google: "#c9a4f1"};
-const nextdnsNames = {doh: "DNS-over-HTTPS", dot: "DNS-over-TLS", ipv6_primary: "IPv6 · 1", ipv6_secondary: "IPv6 · 2"};
+const nextdnsNames = {
+  doh: "DNS-over-HTTPS", dot: "DNS-over-TLS", ipv6_primary: "IPv6 · 1", ipv6_secondary: "IPv6 · 2",
+  ipv4_primary: "IPv4", ipv4_secondary: "IPv4",
+};
 const milliseconds = value => value == null ? "—" : t("{value} ms", {value: format.format(value)});
 const percent = value => value == null ? "—" : t("{value}%", {value: format.format(value)});
 
@@ -1287,6 +1298,7 @@ function renderCurrentStability(run) {
   const internetDetails = wan.map(target => stabilityNames[target.id] + " " + percent(target.ping?.loss_pct)).join(" · ");
   const dns = run?.dns;
   const doh = run?.nextdns?.find(result => result.method === "doh");
+  const ipv4 = run?.nextdns?.filter(result => result.method in ipv4Inputs) ?? [];
   const attention = "Aandacht nodig";
   const ok = "Stabiel";
   const unknown = "Onvoldoende gegevens";
@@ -1298,8 +1310,11 @@ function renderCurrentStability(run) {
       : advice.some(code => ["one_target", "wan_unstable", "icmp_unavailable"].includes(code)) ? attention : ok, internetDetails],
     ["DNS via Home Assistant", !dns ? unknown : dns.received < dns.sent || advice.includes("dns_slow") ? attention : ok, answers(dns)],
   ];
-  if (nextdnsProfile || doh) {
-    cards.push(["NextDNS", !doh ? unknown : doh.received === doh.sent ? ok : attention, doh ? "HTTPS · " + answers(doh) : ""]);
+  if (nextdnsProfile || Object.keys(nextdnsIpv4).length || doh || ipv4.length) {
+    const checks = [...(doh ? [doh] : []), ...ipv4];
+    const details = checks.map(result => (result === doh ? "HTTPS" : result.address) + " · " + answers(result));
+    cards.push(["NextDNS", !checks.length ? unknown : checks.every(result => result.received === result.sent)
+      ? ok : attention, details.join(" / ")]);
   }
   el("stability-overview").replaceChildren(...cards.map(([label, status, detail]) => {
     const card = document.createElement("article");
@@ -1426,7 +1441,8 @@ function renderStability() {
   el("stability-ipv6-note").hidden = ipv6.length !== 2 || ipv6.some(result => result.received > 0);
   el("stability-nextdns-rows").replaceChildren(...nextdns.map(result => {
     const row = document.createElement("tr");
-    for (const value of [nextdnsNames[result.method], result.received + "/" + result.sent,
+    const label = [nextdnsNames[result.method], result.address].filter(Boolean).join(" · ");
+    for (const value of [label, result.received + "/" + result.sent,
       duration(result.avg_ms), duration(result.max_ms)]) {
       const cell = document.createElement("td");
       cell.textContent = value;
@@ -1439,6 +1455,27 @@ function renderStability() {
 stabilityHistory.addEventListener("change", renderStability);
 renderCurrentStability(null);
 
+function syncNextdnsSettings(data, saved = false) {
+  const profile = data.nextdns_profile ?? "";
+  const ipv4 = data.nextdns_ipv4 ?? {};
+  const changed = nextdnsProfile !== profile;
+  let changedAddresses = false;
+  if (saved || (changed && document.activeElement !== nextdnsInput)) nextdnsInput.value = profile;
+  for (const [method, input] of Object.entries(ipv4Inputs)) {
+    const addressChanged = nextdnsIpv4[method] !== ipv4[method];
+    if (saved || (addressChanged && document.activeElement !== input)) input.value = ipv4[method] ?? "";
+    if (addressChanged) changedAddresses = true;
+  }
+  nextdnsProfile = profile;
+  nextdnsIpv4 = ipv4;
+  if (changed || changedAddresses) renderCurrentStability(stabilityRuns[0]);
+}
+
+function setStabilityRunning(running) {
+  stabilityStart.disabled = running;
+  el("stability-animation").hidden = !running;
+}
+
 el("stability-nextdns-form").addEventListener("submit", async event => {
   event.preventDefault();
   const button = event.currentTarget.querySelector("button");
@@ -1447,16 +1484,16 @@ el("stability-nextdns-form").addEventListener("submit", async event => {
   try {
     const response = await fetch("./api/settings/nextdns", {
       method: "POST", headers: {"Content-Type": "application/json", "X-HA-Bandwidth-Settings": "1"},
-      body: JSON.stringify({profile: nextdnsInput.value.trim()}),
+      body: JSON.stringify({profile: nextdnsInput.value.trim(),
+        ipv4: Object.fromEntries(Object.entries(ipv4Inputs).map(([method, input]) => [method, input.value.trim()]))}),
     });
     const data = await response.json();
     if (!response.ok) {
       status.textContent = t(data.error || "NextDNS-instelling opslaan mislukt.");
       return;
     }
-    nextdnsProfile = nextdnsInput.value = data.nextdns_profile;
+    syncNextdnsSettings(data, true);
     status.textContent = t("Opgeslagen. Start een test om het profiel te controleren.");
-    renderCurrentStability(stabilityRuns[0]);
   } catch {
     status.textContent = t("NextDNS-instelling opslaan mislukt.");
   } finally {
@@ -1472,11 +1509,7 @@ async function loadStability() {
     const response = await fetch("./api/network-stability");
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
-    if (nextdnsProfile !== data.nextdns_profile) {
-      nextdnsProfile = data.nextdns_profile ?? "";
-      if (document.activeElement !== nextdnsInput) nextdnsInput.value = nextdnsProfile;
-      renderCurrentStability(stabilityRuns[0]);
-    }
+    syncNextdnsSettings(data);
     const selected = stabilityHistory.value;
     if (JSON.stringify(data.history) !== JSON.stringify(stabilityRuns)) {
       const followLatest = selected === stabilityRuns[0]?.started_at;
@@ -1491,7 +1524,7 @@ async function loadStability() {
       renderStability();
       renderCurrentStability(stabilityRuns[0]);
     }
-    stabilityStart.disabled = Boolean(data.active);
+    setStabilityRunning(Boolean(data.active));
     stabilityStatus.textContent = data.active ? t("Netwerktest loopt…")
       : data.error ? t("De netwerktest of het opslaan van het resultaat is mislukt. Bekijk het app-logboek.")
       : stabilityRuns.length ? "" : t("Nog geen netwerktest uitgevoerd.");
@@ -1502,7 +1535,7 @@ async function loadStability() {
     if (refreshCurrent) lastAutomaticCheck = timestamp;
   } catch {
     stabilityStatus.textContent = t("Netwerkmetingen ophalen mislukt.");
-    stabilityStart.disabled = false;
+    setStabilityRunning(false);
   } finally {
     stabilityBusy = false;
   }
@@ -1516,7 +1549,8 @@ el("stability-form").addEventListener("submit", async event => {
 
 async function startStability(duration) {
   if (stabilityBusy || stabilityStart.disabled) return;
-  stabilityStart.disabled = true;
+  setStabilityRunning(true);
+  stabilityStatus.textContent = t("Netwerktest loopt.");
   stabilityBusy = true;
   try {
     const mode = new URLSearchParams({mode: duration});
@@ -1528,7 +1562,7 @@ async function startStability(duration) {
     await loadStability();
   } catch {
     stabilityStatus.textContent = t("Netwerktest starten mislukt.");
-    stabilityStart.disabled = false;
+    setStabilityRunning(false);
   } finally {
     stabilityBusy = false;
   }

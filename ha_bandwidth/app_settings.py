@@ -10,7 +10,7 @@ import os
 from datetime import date
 
 import adguard
-from nextdns_probe import profile_id
+from nextdns_probe import IPV4_RANGES, ipv4_address, profile_id
 from budget import SOURCES
 
 RETENTION_RANGE = (30, 3650)
@@ -50,6 +50,11 @@ def load(path):
     nextdns = profile_id(data.get("nextdns_profile"))
     if nextdns:
         settings["nextdns_profile"] = nextdns
+    saved_ipv4 = data.get("nextdns_ipv4")
+    if isinstance(saved_ipv4, dict):
+        ipv4 = {method: address for method in IPV4_RANGES if (address := ipv4_address(method, saved_ipv4.get(method)))}
+        if ipv4:
+            settings["nextdns_ipv4"] = ipv4
     if data.get("hourly_days") == 0 or whole(data.get("hourly_days"), *HOURLY_RANGE):
         settings["hourly_days"] = data["hourly_days"]
     saved = data.get("adguard")

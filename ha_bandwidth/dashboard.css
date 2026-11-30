@@ -28,7 +28,27 @@ nav,.controls,.section-head{display:flex;gap:.45rem;align-items:center;flex-wrap
 .stability-settings{margin:.8rem 0 1.2rem}
 .stability-settings summary{cursor:pointer}
 #stability-nextdns-form{justify-content:flex-start;gap:.6rem}
-#stability-nextdns{width:9ch;font:inherit;color:var(--text);background:#15243a;border:1px solid var(--line);border-radius:9px;padding:.45em}
+#stability-nextdns-form input{width:16ch;max-width:100%;font:inherit;color:var(--text);background:#15243a;border:1px solid var(--line);border-radius:9px;padding:.45em}
+#stability-nextdns-form #stability-nextdns{width:9ch}
+.stability-animation{display:flex;align-items:center;gap:.8rem;width:min(100%,25rem);margin:.6rem 0;padding:.65rem .8rem;border:1px solid var(--line);border-radius:.8rem;background:#102840}
+.stability-signal{height:1.6rem;display:flex;align-items:flex-end;gap:.2rem;color:#80dfd0}
+.stability-signal i{width:.2rem;height:.45rem;border-radius:1rem;background:currentColor;animation:stability-beacon 1.25s ease-in-out infinite alternate}
+.stability-signal i:nth-child(2){height:.75rem;animation-delay:.12s}
+.stability-signal i:nth-child(3){height:1.05rem;animation-delay:.24s}
+.stability-signal i:nth-child(4){height:1.35rem;animation-delay:.36s}
+.stability-wave{position:relative;flex:1;overflow:hidden;height:1.6rem;display:flex;align-items:center}
+.stability-wave::before{content:"";width:100%;border-top:1px dashed #5789a8}
+.stability-wave i{position:absolute;left:0;width:.55rem;height:.55rem;border-radius:50%;background:#88d7ff;box-shadow:0 0 .7rem #76bbff;animation:stability-packet 1.8s linear infinite}
+.stability-wave i:nth-child(2){animation-delay:-.6s}
+.stability-wave i:nth-child(3){animation-delay:-1.2s}
+@keyframes stability-beacon{from{opacity:.4;transform:scaleY(.6)}to{opacity:1;transform:scaleY(1)}}
+@keyframes stability-packet{from{left:0;opacity:0}15%,85%{opacity:1}to{left:calc(100% - .55rem);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  .stability-signal i,.stability-wave i{animation:none}
+  .stability-wave i:first-of-type{left:25%}
+  .stability-wave i:nth-of-type(2){left:50%}
+  .stability-wave i:nth-of-type(3){left:75%}
+}
 .stability-charts{grid-template-columns:repeat(auto-fit,minmax(min(22rem,100%),1fr));margin:1rem 0}
 .stability-charts figcaption{font-weight:700}
 .stability-charts svg{display:block;width:100%;height:auto;margin-top:.55rem;color:var(--text)}
