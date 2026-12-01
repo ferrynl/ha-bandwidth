@@ -1,3 +1,10 @@
+## 0.21.0
+
+- Responsive dashboard with collapsible desktop navigation and mobile bottom menu.
+- Persistent light, dark and system theme selection.
+- Compact cards and touch-friendly controls.
+- Chromium regression checks across five viewport sizes, navigation and theme persistence.
+
 # Changelog
 
 ## 0.20.0
