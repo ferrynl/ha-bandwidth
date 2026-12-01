@@ -283,3 +283,22 @@ body[data-theme=light] :is(input,select,dialog,.language-bar select,#stability-p
 .nav-icon{width:20px;height:20px;flex:none;pointer-events:none;vertical-align:middle;margin-inline-end:.4rem}
 .mobile-navigation .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:.72rem}
 .mobile-navigation .nav-icon{margin:0}
+
+/* Compact mobile navigation remains accessible at the top, including in HA ingress. */
+@media(max-width:999px){
+ .app-shell{padding:10px 12px 20px;display:block}
+ .app-shell header{margin-bottom:8px}
+ .app-shell h1{font-size:1.25rem;margin-bottom:4px}
+ .app-shell #status{font-size:.78rem;margin-bottom:4px}
+ .app-shell .shell-toolbar{margin-top:4px}
+ .app-shell .shell-toolbar select{font-size:.8rem;padding:4px 8px}
+ .app-shell .mobile-navigation{position:sticky;top:0;bottom:auto;left:auto;right:auto;margin:0 -12px 12px;padding:5px 8px;gap:2px;border-top:0;border-bottom:1px solid var(--line);background:var(--bg);z-index:30}
+ .app-shell .mobile-navigation button{border:0;background:transparent;min-height:48px;font-size:.68rem;white-space:nowrap;overflow-wrap:normal;padding:3px 1px;box-shadow:none}
+ .app-shell .mobile-navigation button[aria-pressed=true]{color:var(--rx);background:var(--panel)}
+ .app-shell.mobile-menu-open #dashboard-nav{position:sticky;top:60px;bottom:auto;left:auto;right:auto;max-height:50dvh;z-index:29;margin-bottom:8px}
+ .app-shell #explanation{font-size:.8rem;line-height:1.35;margin-bottom:8px}
+ .app-shell .card{padding:10px}
+ .app-shell .controls{margin:8px 0}
+ .app-shell #warnings{font-size:.82rem;padding:8px}
+ .app-shell .budget p{font-size:.78rem}
+}
