@@ -1,7 +1,8 @@
 FROM node:22-alpine AS ui-assets
 WORKDIR /ui
+RUN apk add --no-cache curl
 RUN npm install --ignore-scripts --no-audit --no-fund --save-exact @tabler/core@1.4.0 @tabler/icons@3.34.1
-RUN cp node_modules/@tabler/core/dist/css/tabler.min.css /ui/tabler.css && cp node_modules/@tabler/core/LICENSE /ui/TABLER-LICENSE && cp node_modules/@tabler/icons/LICENSE /ui/TABLER-ICONS-LICENSE
+RUN cp node_modules/@tabler/core/dist/css/tabler.min.css /ui/tabler.css && curl -fsSL https://raw.githubusercontent.com/tabler/tabler/v1.4.0/LICENSE -o /ui/TABLER-LICENSE && curl -fsSL https://raw.githubusercontent.com/tabler/tabler-icons/v3.34.1/LICENSE -o /ui/TABLER-ICONS-LICENSE
 
 RUN node -e 'const fs=require("fs"); const names=["dashboard","server","apps","world","devices","arrows-exchange","activity","network","database","settings","menu-2","dots"]; const icons=Object.fromEntries(names.map(n=>[n,fs.readFileSync("node_modules/@tabler/icons/icons/outline/"+n+".svg","utf8")])); fs.writeFileSync("/ui/tabler-icons.json",JSON.stringify(icons))'
 FROM python:3.13-alpine
