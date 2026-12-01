@@ -7,7 +7,7 @@ const path = require('node:path');
  const root=path.resolve(__dirname,'../../ha_bandwidth');
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url,'http://localhost').pathname.split('/').pop();
-  if(['dashboard.html','dashboard.css','dashboard.js'].includes(name)){
+  if(['dashboard.html','dashboard.css','dashboard.js','tabler.css'].includes(name)){
    res.setHeader('Content-Type',name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'text/html');
    res.end(fs.readFileSync(path.join(root,name)));
   } else {res.writeHead(503);res.end();}
@@ -20,6 +20,7 @@ const path = require('node:path');
    await page.addInitScript(()=>sessionStorage.setItem('ha-bandwidth.setup-checked','1'));
    await page.goto('http://127.0.0.1:'+server.address().port+'/ingress/dashboard.html');
    await page.locator('.app-shell').waitFor();
+   assert(await page.evaluate(()=>Array.from(document.styleSheets).some(s=>s.href?.endsWith('/tabler.css') && s.cssRules.length>100)));
    if(width<1000) await page.locator('.mobile-navigation button').last().click();
    const nav = page.locator('.source-navigation button');
    assert.equal(await nav.count(),8);
