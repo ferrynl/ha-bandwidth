@@ -2514,6 +2514,19 @@ if (!embeddedCard && !shared && document.defaultView) {
   });
   mobile.addEventListener("click",()=>{more.setAttribute("aria-expanded",String(root.classList.contains("mobile-menu-open")));syncNav();});
   syncNav();
+  const iconNames={host:"server",app:"apps",peer:"world",device:"devices",compare:"arrows-exchange",live:"activity",stability:"network",backup:"database"};
+  fetch("./tabler-icons.json").then(response=>{if(!response.ok)throw Error("Icons unavailable");return response.json();}).then(icons=>{
+    const add=(button,name)=>{
+      if(!icons[name])return;
+      const svg=new DOMParser().parseFromString(icons[name],"image/svg+xml").documentElement;
+      if(svg.localName!=="svg")return;
+      svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
+      svg.classList.add("nav-icon");button.prepend(svg);
+    };
+    add(dashboardLink,"dashboard");add(settingsLink,"settings");add(toggle,"menu-2");add(more,"dots");
+    for(const button of sources.querySelectorAll("[data-kind]"))add(button,iconNames[button.dataset.kind]);
+    for(const button of mobile.querySelectorAll("[data-mobile-kind]"))add(button,iconNames[button.dataset.mobileKind]);
+  }).catch(()=>{ /* Text navigation remains available. */ });
 }
 
 let liveBusy = false;
