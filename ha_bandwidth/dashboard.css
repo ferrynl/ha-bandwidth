@@ -265,3 +265,17 @@ body[data-theme=light] button:is(:hover,[aria-pressed=true],[aria-current=page])
  body[data-theme=auto] :is(button,input,select,dialog,.action){background:var(--panel);color:var(--text)}
  body[data-theme=auto] button:is(:hover,[aria-pressed=true],[aria-current=page]){background:#e2edfa}
 }
+
+/* Tabler integration: retain chart geometry and use component tokens. */
+body,.bandwidth-surface{--tblr-body-bg:var(--bg);--tblr-body-color:var(--text);--tblr-border-color:var(--line);--tblr-card-bg:var(--panel);background:var(--bg)}
+.card{--tblr-card-bg:var(--panel);background:var(--panel);color:var(--text);box-shadow:none;border-radius:var(--tblr-border-radius,6px)}
+.btn{--tblr-btn-color:var(--text);--tblr-btn-bg:var(--panel);--tblr-btn-border-color:var(--line);color:var(--text);background:var(--panel);border-color:var(--line);border-radius:6px}
+.table{--tblr-table-color:var(--text);--tblr-table-bg:transparent;color:var(--text)}
+.form-select{width:auto;max-width:100%;background-color:var(--panel);color:var(--text)}
+.app-shell h1{font-size:1.6rem;letter-spacing:-.02em}
+.app-shell .eyebrow{display:none}
+.app-shell #dashboard-nav button{justify-content:flex-start}
+.app-shell .mobile-navigation button{white-space:normal;line-height:1.15}
+.app-shell .shell-toolbar select{width:auto}
+body[data-theme=light] :is(input,select,dialog,.language-bar select,#stability-panel select,#stability-nextdns-form input,#stability-chart-dialog){background:var(--panel);color:var(--text)}
+@media(prefers-color-scheme:light){body[data-theme=auto] :is(input,select,dialog,.language-bar select,#stability-panel select,#stability-nextdns-form input,#stability-chart-dialog){background:var(--panel);color:var(--text)}}
