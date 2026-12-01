@@ -48,5 +48,13 @@ jobs:
       - name: Run dashboard UI tests
         run: npm test
         working-directory: tests/ui
+      - name: Install Chromium browser test tools
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+        working-directory: tests/ui
+      - name: Run responsive browser checks
+        run: node responsive.browser.cjs
+        working-directory: tests/ui
       - name: Build and smoke-test the add-on
         run: bash .github/scripts/smoke-test.sh
