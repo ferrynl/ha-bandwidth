@@ -7,6 +7,12 @@
 
 # Changelog
 
+## 0.22.0
+
+- Integrate locally bundled Tabler UI 1.4.0 and Tabler Icons 3.34.1.
+- Responsive desktop and mobile navigation, theme selection and Home Assistant card styling.
+- Validate browser layouts and Docker builds in CI.
+
 ## 0.20.0
 
 - Start handmatig **Latentie onder belasting** voor P95-ping in rust, tijdens download en tijdens upload. De test gebruikt maximaal 64 MiB download en 32 MiB upload.
