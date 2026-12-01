@@ -21,7 +21,13 @@ const path = require('node:path');
    await page.goto('http://127.0.0.1:'+server.address().port+'/ingress/dashboard.html');
    await page.locator('.app-shell').waitFor();
    assert(await page.evaluate(()=>Array.from(document.styleSheets).some(s=>s.href?.endsWith('/tabler.css') && s.cssRules.length>100)));
-   if(width<1000) await page.locator('.mobile-navigation button').last().click();
+   if(width<1000) {
+     const mobile=page.locator('.mobile-navigation');
+     assert((await mobile.boundingBox()).y < height/2);
+     await page.locator('[data-mobile-kind="device"]').click();
+     assert.equal(await page.locator('[data-mobile-kind="device"]').getAttribute('aria-pressed'),'true');
+     await page.locator('.mobile-navigation button').last().click();
+   }
    const nav = page.locator('.source-navigation button');
    assert.equal(await nav.count(),8);
    for (const button of await nav.all()) {
