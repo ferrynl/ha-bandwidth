@@ -64,7 +64,7 @@ async function readAsset(path) {
 
 let assets;
 function loadAssets() {
-  assets ??= Promise.all([readAsset("./"), readAsset("./dashboard.css")]).catch(error => {
+  assets ??= Promise.all([readAsset("./"), readAsset("./dashboard.css"), readAsset("./tabler.css")]).catch(error => {
     assets = undefined;
     throw error;
   });
@@ -113,11 +113,12 @@ class HABandwidthCard extends HTMLElement {
     const {part, kind, sync} = this.config;
     this.shadowRoot.textContent = "HA-Bandwidth…";
     try {
-      const [html, css] = await loadAssets();
+      const [html, css, tabler] = await loadAssets();
       if (generation !== this.generation) return;
       const parsed = new DOMParser().parseFromString(html, "text/html");
       const surface = document.createElement("div");
       surface.className = "bandwidth-surface";
+      surface.setAttribute("data-bs-theme", "dark");
       const main = parsed.querySelector("main");
       for (const link of main.querySelectorAll("a[href^='./']")) {
         link.href = new URL(link.getAttribute("href"), base);
@@ -128,7 +129,7 @@ class HABandwidthCard extends HTMLElement {
       const hide = only ? [...new Set(Object.values(selected).flat().concat("main > nav"))]
         .filter(selector => !only.includes(selector)).map(selector => ".bandwidth-surface " + selector)
         .join(",") + "{display:none!important}" : "";
-      style.textContent = css.replaceAll(":root", ":host").replace(/\bbody(?=[\s{\[])/g, ".bandwidth-surface") + hide + `
+      style.textContent = tabler.replaceAll(":root", ":host") + "\n" + css.replaceAll(":root", ":host").replace(/\bbody(?=[\s{\[])/g, ".bandwidth-surface") + hide + `
         :host{display:block;min-width:0}
         .bandwidth-surface{
           container:bandwidth / inline-size;
