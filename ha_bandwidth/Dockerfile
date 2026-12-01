@@ -1,3 +1,8 @@
+FROM node:22-alpine AS ui-assets
+WORKDIR /ui
+RUN npm install --ignore-scripts --no-audit --no-fund --save-exact @tabler/core@1.4.0
+RUN cp node_modules/@tabler/core/dist/css/tabler.min.css /ui/tabler.css && cp node_modules/@tabler/core/LICENSE /ui/TABLER-LICENSE
+
 FROM python:3.13-alpine
 RUN apk add --no-cache curl iproute2 iputils-ping tzdata \
     && apk add --no-cache --virtual .zyxel-build git build-base \
@@ -5,6 +10,7 @@ RUN apk add --no-cache curl iproute2 iputils-ping tzdata \
     && apk del .zyxel-build
 WORKDIR /app
 COPY config.yaml monitor.py migrations.py app_settings.py rollup.py adguard.py budget.py periods.py topology.py ipinfo.py csv_export.py live_monitor.py network_stability.py nextdns_probe.py ha_mqtt.py ha_dashboard.py lovelace.json lovelace-legacy.json lovelace-card.js destinations.py modem.py openwrt.py storage_backup.py dashboard.html dashboard.js dashboard.css ./
+COPY --from=ui-assets /ui/tabler.css /ui/TABLER-LICENSE /app/
 ENV PYTHONUNBUFFERED=1
 # Bewust geen USER: de app schrijft in /data (eigendom van root, door de Supervisor aangemaakt) en de add-on
 # draait met host_network en NET_RAW om het netwerkverkeer te meten. Een andere gebruiker zou dat niet kunnen.
