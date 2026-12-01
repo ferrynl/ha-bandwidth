@@ -1,5 +1,5 @@
 FROM python:3.13-alpine
-RUN apk add --no-cache iproute2 iputils-ping tzdata \
+RUN apk add --no-cache curl iproute2 iputils-ping tzdata \
     && apk add --no-cache --virtual .zyxel-build git build-base \
     && pip install --no-cache-dir 'paho-mqtt==2.1.0' 'websocket-client==1.9.0' 'nr7101 @ git+https://github.com/zulufoxtrot/nr7101.git@v2.0.2' \
     && apk del .zyxel-build

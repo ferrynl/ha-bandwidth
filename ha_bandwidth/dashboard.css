@@ -57,6 +57,11 @@ nav,.controls,.section-head{display:flex;gap:.45rem;align-items:center;flex-wrap
 #stability-chart-dialog{width:min(94vw,82rem);max-width:none;max-height:92vh;overflow:auto;color:var(--text);background:#142339;border:1px solid var(--line);border-radius:.8rem;padding:1rem}
 #stability-chart-dialog::backdrop{background:#050b13ce}
 #stability-chart-content svg{display:block;width:100%;height:auto}
+#stability-chart-content input[type=range]{width:100%;margin:.75rem 0 0}
+.stability-readout{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin:.5rem 0;padding-inline-start:1.2rem}
+#stability-wifi-info{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.35rem 1rem}
+#stability-wifi-info dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:480px){#stability-wifi-info{grid-template-columns:1fr}}
 .stability-charts svg{display:block;width:100%;height:auto;margin-top:.55rem;color:var(--text)}
 .stability-chart-key{display:flex;flex-wrap:wrap;gap:.5rem .8rem;font-size:.82rem}
 .stability-chart-key span::before{content:"";display:inline-block;width:.85rem;height:.18rem;margin-inline-end:.35rem;background:var(--series-color);vertical-align:middle}
