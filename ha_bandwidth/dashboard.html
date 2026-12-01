@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HA-Bandwidth</title>
+<link rel="stylesheet" href="./tabler.css">
 <link rel="stylesheet" href="./dashboard.css">
 <script type="module" src="./dashboard.js"></script>
 </head>
@@ -12,7 +13,7 @@
   <header>
     <div class="language-bar">
       <label for="dashboard-language">Taal</label>
-      <select id="dashboard-language">
+      <select class="form-select" id="dashboard-language">
         <option value="nl" lang="nl">Nederlands</option>
         <option value="en" lang="en">English</option>
         <option value="es" lang="es">Español</option>
@@ -24,19 +25,19 @@
     <p id="status" role="status">Metingen ophalen…</p>
   </header>
   <nav id="dashboard-nav" aria-label="Pagina">
-    <button id="dashboard-link" type="button" aria-current="page">Dashboard</button>
-    <button id="settings-link" type="button">Instellingen</button>
+    <button class="btn" id="dashboard-link" type="button" aria-current="page">Dashboard</button>
+    <button class="btn" id="settings-link" type="button">Instellingen</button>
   </nav>
   <section id="dashboard-page">
   <nav aria-label="Meetbron">
-    <button type="button" data-kind="host" aria-pressed="true">Server</button>
-    <button type="button" data-kind="app" aria-pressed="false">Apps</button>
-    <button type="button" data-kind="peer" aria-pressed="false">IP-adressen</button>
-    <button type="button" data-kind="device" aria-pressed="false">Apparaten</button>
-    <button type="button" data-kind="compare" aria-pressed="false">OpenWrt vergelijken</button>
-    <button type="button" data-kind="live" aria-pressed="false">Live</button>
-    <button type="button" data-kind="stability" aria-pressed="false">Netwerkstabiliteit</button>
-    <button type="button" data-kind="backup" aria-pressed="false">Back-up</button>
+    <button class="btn" type="button" data-kind="host" aria-pressed="true">Server</button>
+    <button class="btn" type="button" data-kind="app" aria-pressed="false">Apps</button>
+    <button class="btn" type="button" data-kind="peer" aria-pressed="false">IP-adressen</button>
+    <button class="btn" type="button" data-kind="device" aria-pressed="false">Apparaten</button>
+    <button class="btn" type="button" data-kind="compare" aria-pressed="false">OpenWrt vergelijken</button>
+    <button class="btn" type="button" data-kind="live" aria-pressed="false">Live</button>
+    <button class="btn" type="button" data-kind="stability" aria-pressed="false">Netwerkstabiliteit</button>
+    <button class="btn" type="button" data-kind="backup" aria-pressed="false">Back-up</button>
   </nav>
   <section class="card" id="backup-panel" hidden>
     <h2>Back-up van meetgegevens</h2>
@@ -47,7 +48,7 @@
       <label for="restore-file">SQLite-back-up (max. 256 MiB)</label>
       <input id="restore-file" type="file" accept=".sqlite3,.sqlite,.db" required>
       <label><input id="restore-confirm" type="checkbox" required> Ik wil de huidige meetgegevens vervangen.</label>
-      <button id="restore-button" type="submit">Back-up terugzetten</button>
+      <button class="btn" id="restore-button" type="submit">Back-up terugzetten</button>
     </form>
     <p id="backup-status" role="status"></p>
   </section>
@@ -60,13 +61,13 @@
     <div class="stability-overview" id="stability-overview"></div>
     <form id="stability-form" class="controls">
       <label for="stability-mode">Testduur</label>
-      <select id="stability-mode">
+      <select class="form-select" id="stability-mode">
         <option value="quick">Snelle test · ca. 15–30 seconden</option>
         <option value="extended">Uitgebreide test · ca. 1 minuut</option>
         <option value="jitter">Jittertest · ca. 2 minuten</option>
         <option value="loaded">Latentie onder belasting · ca. 30 seconden</option>
       </select>
-      <button id="stability-start" type="submit">Start netwerktest</button>
+      <button class="btn" id="stability-start" type="submit">Start netwerktest</button>
     </form>
     <p id="stability-load-note" hidden>Deze handmatige test verstuurt maximaal 32 MiB en haalt maximaal 64 MiB op bij Cloudflare.</p>
     <div id="stability-animation" class="stability-animation" hidden aria-hidden="true">
@@ -84,7 +85,7 @@
         <input id="stability-ipv4-primary" type="text" maxlength="15" inputmode="decimal" autocomplete="off" spellcheck="false">
         <label for="stability-ipv4-secondary">IPv4 DNS-server 2</label>
         <input id="stability-ipv4-secondary" type="text" maxlength="15" inputmode="decimal" autocomplete="off" spellcheck="false">
-        <button type="submit">Opslaan</button>
+        <button class="btn" type="submit">Opslaan</button>
       </form>
       <p>Met een profiel-ID test de app NextDNS via HTTPS, TLS en beide IPv6-adressen. De DNS van Home Assistant wordt apart gemeten.</p>
       <p>Vul de IPv4-adressen uit je NextDNS-configuratie in om per server gewone DNS via UDP-poort 53 te testen.</p>
@@ -92,23 +93,23 @@
     </details>
     <div id="stability-results" hidden>
       <label for="stability-history">Eerdere metingen</label>
-      <select id="stability-history"></select>
+      <select class="form-select" id="stability-history"></select>
       <h3>Advies op basis van de meting</h3>
       <ul id="stability-advice"></ul>
       <div class="stability-charts">
-        <figure><figcaption>Vertraging tijdens deze test</figcaption><button type="button" data-expand-chart="stability-latency-chart">Vergroten</button><div id="stability-latency-chart"></div></figure>
-        <figure><figcaption>Jitter tijdens deze test</figcaption><button type="button" data-expand-chart="stability-jitter-chart">Vergroten</button><div id="stability-jitter-chart"></div></figure>
-        <figure><figcaption>Verlies over tijd</figcaption><button type="button" data-expand-chart="stability-loss-chart">Vergroten</button><div id="stability-loss-chart"></div></figure>
-        <figure><figcaption>Gemiddelde jitter over tijd</figcaption><button type="button" data-expand-chart="stability-jitter-history">Vergroten</button><div id="stability-jitter-history"></div>
+        <figure><figcaption>Vertraging tijdens deze test</figcaption><button class="btn" type="button" data-expand-chart="stability-latency-chart">Vergroten</button><div id="stability-latency-chart"></div></figure>
+        <figure><figcaption>Jitter tijdens deze test</figcaption><button class="btn" type="button" data-expand-chart="stability-jitter-chart">Vergroten</button><div id="stability-jitter-chart"></div></figure>
+        <figure><figcaption>Verlies over tijd</figcaption><button class="btn" type="button" data-expand-chart="stability-loss-chart">Vergroten</button><div id="stability-loss-chart"></div></figure>
+        <figure><figcaption>Gemiddelde jitter over tijd</figcaption><button class="btn" type="button" data-expand-chart="stability-jitter-history">Vergroten</button><div id="stability-jitter-history"></div>
           <small id="stability-jitter-history-note"></small></figure>
       </div>
       <p>Router, Cloudflare en Quad9 tonen ping. NextDNS toont DNS-reactietijd en mislukte DNS-opvragen.</p>
       <dialog id="stability-chart-dialog" aria-labelledby="stability-chart-title">
-        <div class="section-head"><h3 id="stability-chart-title"></h3><button type="button" id="stability-chart-close">Sluiten</button></div>
+        <div class="section-head"><h3 id="stability-chart-title"></h3><button class="btn" type="button" id="stability-chart-close">Sluiten</button></div>
         <div id="stability-chart-content"></div>
       </dialog>
       <h3>Meetresultaten</h3>
-      <div class="table-scroll"><table>
+      <div class="table-scroll"><table class="table table-vcenter">
         <thead><tr><th scope="col">Doel</th><th scope="col">Antwoorden</th><th scope="col">Pakketverlies</th><th scope="col">Langste uitvalreeks</th><th scope="col">Gemiddeld</th><th scope="col">P95 ping</th><th scope="col">Piek</th><th scope="col">Jitter</th><th scope="col">P95 jitter</th><th scope="col">TCP 443 bij start</th></tr></thead>
         <tbody id="stability-rows"></tbody>
       </table></div>
@@ -116,7 +117,7 @@
       <section id="stability-load-result" hidden>
         <h3>Latentie onder belasting</h3>
         <p id="stability-load-rates"></p>
-        <div class="table-scroll"><table>
+        <div class="table-scroll"><table class="table table-vcenter">
           <thead><tr><th scope="col">Doel</th><th scope="col">P95 in rust</th><th scope="col">P95 tijdens download</th><th scope="col">P95 tijdens upload</th></tr></thead>
           <tbody id="stability-load-rows"></tbody>
         </table></div>
@@ -124,7 +125,7 @@
       </section>
       <section id="stability-nextdns-results" hidden>
         <h3>NextDNS rechtstreeks</h3>
-        <div class="table-scroll"><table>
+        <div class="table-scroll"><table class="table table-vcenter">
           <thead><tr><th scope="col">Protocol</th><th scope="col">Antwoorden</th><th scope="col">Gemiddeld</th><th scope="col">Piek</th></tr></thead>
           <tbody id="stability-nextdns-rows"></tbody>
         </table></div>
@@ -137,13 +138,13 @@
       <summary>Netwerkgeschiedenis · laatste 24 uur</summary>
       <p>Elke vijf minuten meet HA-Bandwidth ping, pakketverlies en jitter. De verkeergrafiek toont de gemeten snelheid rond hetzelfde tijdstip.</p>
       <div class="stability-charts">
-        <figure><figcaption>P95-ping over 24 uur</figcaption><button type="button" data-expand-chart="stability-background-ping">Vergroten</button><div id="stability-background-ping"></div></figure>
-        <figure><figcaption>Jitter over 24 uur</figcaption><button type="button" data-expand-chart="stability-background-jitter">Vergroten</button><div id="stability-background-jitter"></div></figure>
-        <figure><figcaption>Pakketverlies over 24 uur</figcaption><button type="button" data-expand-chart="stability-background-loss">Vergroten</button><div id="stability-background-loss"></div></figure>
-        <figure><figcaption>Download en upload over 24 uur</figcaption><button type="button" data-expand-chart="stability-background-traffic">Vergroten</button><div id="stability-background-traffic"></div></figure>
+        <figure><figcaption>P95-ping over 24 uur</figcaption><button class="btn" type="button" data-expand-chart="stability-background-ping">Vergroten</button><div id="stability-background-ping"></div></figure>
+        <figure><figcaption>Jitter over 24 uur</figcaption><button class="btn" type="button" data-expand-chart="stability-background-jitter">Vergroten</button><div id="stability-background-jitter"></div></figure>
+        <figure><figcaption>Pakketverlies over 24 uur</figcaption><button class="btn" type="button" data-expand-chart="stability-background-loss">Vergroten</button><div id="stability-background-loss"></div></figure>
+        <figure><figcaption>Download en upload over 24 uur</figcaption><button class="btn" type="button" data-expand-chart="stability-background-traffic">Vergroten</button><div id="stability-background-traffic"></div></figure>
       </div>
       <h3>Recente afwijkingen</h3>
-      <div class="table-scroll"><table>
+      <div class="table-scroll"><table class="table table-vcenter">
         <thead><tr><th scope="col">Tijd</th><th scope="col">Afwijking</th><th scope="col">Download / upload</th></tr></thead>
         <tbody id="stability-background-events"></tbody>
       </table></div>
@@ -151,7 +152,7 @@
     <details class="stability-settings" id="stability-wifi">
       <summary>Wifi- en mesh-diagnose per apparaat</summary>
       <p id="stability-wifi-status" role="status"></p>
-      <label for="stability-wifi-client">Apparaat</label> <select id="stability-wifi-client"></select>
+      <label for="stability-wifi-client">Apparaat</label> <select class="form-select" id="stability-wifi-client"></select>
       <dl id="stability-wifi-info"></dl>
       <ul id="stability-wifi-changes"></ul>
     </details>
@@ -162,7 +163,7 @@
     <div class="live-summary"><div><small>WAN download</small><strong id="live-rx">—</strong></div><div><small>WAN upload</small><strong id="live-tx">—</strong></div></div>
     <ul id="live-source-status" aria-label="Status per meetbron"></ul>
     <h3>Top 10 actieve apparaten en apps</h3>
-    <div class="table-scroll"><table><thead><tr><th>Bron</th><th>Download</th><th>Upload</th></tr></thead><tbody id="live-leaders"></tbody></table></div>
+    <div class="table-scroll"><table class="table table-vcenter"><thead><tr><th>Bron</th><th>Download</th><th>Upload</th></tr></thead><tbody id="live-leaders"></tbody></table></div>
     <h3>Mogelijke verkeerspieken</h3><p id="live-alert-note">Een waarschuwing is een statistische aanwijzing, geen bewijs van misbruik.</p>
     <div id="live-alerts">Nog geen afwijkingen vastgesteld.</div>
   </section>
@@ -179,20 +180,20 @@
   </section>
   <section class="controls" aria-label="Periode kiezen">
     <nav aria-label="Periode">
-      <button type="button" data-period="day" aria-pressed="true">Dag</button>
-      <button type="button" data-period="week" aria-pressed="false">Week</button>
-      <button type="button" data-period="month" aria-pressed="false">Maand</button>
-      <button type="button" data-period="year" aria-pressed="false">Jaar</button>
+      <button class="btn" type="button" data-period="day" aria-pressed="true">Dag</button>
+      <button class="btn" type="button" data-period="week" aria-pressed="false">Week</button>
+      <button class="btn" type="button" data-period="month" aria-pressed="false">Maand</button>
+      <button class="btn" type="button" data-period="year" aria-pressed="false">Jaar</button>
     </nav>
     <label>Datum <input id="date" type="date"></label>
-    <button type="button" id="today">Vandaag</button>
+    <button class="btn" type="button" id="today">Vandaag</button>
   </section>
   <p id="range"></p>
   <div id="comparison" class="card" hidden>
     <h2>Verkeer per bron</h2>
     <p id="modem-status" role="status"></p>
     <div class="table-scroll">
-      <table>
+      <table class="table table-vcenter">
         <thead><tr><th scope="col">Bron</th><th scope="col">Download</th><th scope="col">Upload</th><th scope="col">Totaal</th></tr></thead>
         <tbody id="comparison-rows"></tbody>
       </table>
@@ -206,7 +207,7 @@
   <section class="card history">
     <div class="section-head">
       <h2 id="chart-title">Verkeer over tijd</h2>
-      <button type="button" id="clear" hidden>Alle bronnen</button>
+      <button class="btn" type="button" id="clear" hidden>Alle bronnen</button>
     </div>
     <p class="legend" id="legend"><span class="rx">● Download</span><span class="tx">● Upload</span></p>
     <p class="legend" id="comparison-legend" hidden><span class="rx">HA-download</span><span class="tx">HA-upload</span><span class="modem-rx" id="router-download-legend"></span><span class="modem-tx" id="router-upload-legend"></span><span class="cellular-rx" id="cellular-download-legend"></span><span class="cellular-tx" id="cellular-upload-legend"></span></p>
@@ -224,9 +225,9 @@
     <input id="topology-search" class="table-filter" type="search" placeholder="Zoek op naam, IP of MAC…" aria-label="Zoek in de apparatenwolk">
     <div class="topology-cloud" id="topology-cloud">
       <div class="map-controls" role="group" aria-label="Zoomen op de netwerkkaart">
-        <button type="button" id="topology-zoom-out" aria-label="Uitzoomen">−</button>
-        <button type="button" id="topology-zoom-in" aria-label="Inzoomen">+</button>
-        <button type="button" id="topology-fit">Alles in beeld</button>
+        <button class="btn" type="button" id="topology-zoom-out" aria-label="Uitzoomen">−</button>
+        <button class="btn" type="button" id="topology-zoom-in" aria-label="Inzoomen">+</button>
+        <button class="btn" type="button" id="topology-fit">Alles in beeld</button>
       </div>
       <svg id="topology-map" viewBox="0 0 960 480" aria-label="Interactieve netwerkkaart">
         <g id="topology-viewport"></g>
@@ -237,14 +238,14 @@
       <strong id="topology-device-name"></strong>
       <span id="topology-device-address"></span>
       <span id="topology-device-traffic"></span>
-      <button type="button" id="topology-graph">Toon verkeersgrafiek</button>
+      <button class="btn" type="button" id="topology-graph">Toon verkeersgrafiek</button>
     </div>
   </section>
   <section class="card" id="destinations" hidden>
     <h2 id="destinations-title" tabindex="-1">Bestemmingen</h2>
     <p id="destinations-note" role="status"></p>
     <div class="table-scroll" id="destinations-table" hidden>
-      <table>
+      <table class="table table-vcenter">
         <thead><tr>
           <th scope="col">Domein / apparaat</th><th scope="col">IP-adres</th><th scope="col">Type adres</th>
           <th scope="col">Protocol</th><th scope="col">Poort wederpartij</th>
@@ -258,7 +259,7 @@
     <h2 id="ranking">Verkeer per netwerkinterface</h2>
     <p id="ranking-detail">Klik op een regel om de grafiek en totalen op die bron te filteren.</p>
     <div class="table-scroll">
-      <table><thead><tr><th scope="col">Bron</th><th scope="col">Download</th><th scope="col">Upload</th><th scope="col">Totaal</th></tr></thead>
+      <table class="table table-vcenter"><thead><tr><th scope="col">Bron</th><th scope="col">Download</th><th scope="col">Upload</th><th scope="col">Totaal</th></tr></thead>
       <tbody id="rows"></tbody></table>
     </div>
   </section>
@@ -274,8 +275,8 @@
       <h2 id="settings-title">Instellingen</h2>
       <p>Beheer de koppeling met Home Assistant en het dashboard.</p>
       <p class="ha-dashboard-export">
-        <button id="download-ha-dashboard" type="button">Home Assistant-dashboard downloaden</button>
-        <button id="check-ha-setup" type="button">Home Assistant-installatie controleren</button>
+        <button class="btn" id="download-ha-dashboard" type="button">Home Assistant-dashboard downloaden</button>
+        <button class="btn" id="check-ha-setup" type="button">Home Assistant-installatie controleren</button>
       </p>
     </section>
     <section class="card" id="retention-card" aria-labelledby="retention-title">
@@ -286,7 +287,7 @@
         <input id="retention-days" type="number" inputmode="numeric" min="30" max="3650" step="1" required aria-describedby="retention-hint retention-status">
         <p id="retention-hint"></p>
         <label id="retention-confirm-row" hidden><input id="retention-confirm" type="checkbox"> <span id="retention-confirm-text"></span></label>
-        <button id="retention-save" type="submit">Opslaan</button>
+        <button class="btn" id="retention-save" type="submit">Opslaan</button>
         <p id="retention-status" role="status"></p>
       </form>
     </section>
@@ -298,7 +299,7 @@
         <input id="hourly-days" type="number" inputmode="numeric" min="0" max="3650" step="1" required aria-describedby="hourly-hint hourly-status">
         <p id="hourly-hint"></p>
         <label id="hourly-confirm-row" hidden><input id="hourly-confirm" type="checkbox"> <span id="hourly-confirm-text"></span></label>
-        <button id="hourly-save" type="submit">Opslaan</button>
+        <button class="btn" id="hourly-save" type="submit">Opslaan</button>
         <p id="hourly-status" role="status"></p>
       </form>
     </section>
@@ -313,7 +314,7 @@
         <label for="adguard-password">Wachtwoord</label>
         <input id="adguard-password" type="password" autocomplete="new-password">
         <label id="adguard-clear-row" hidden><input id="adguard-clear" type="checkbox"> <span>Opgeslagen wachtwoord wissen</span></label>
-        <button id="adguard-save" type="submit">Opslaan en testen</button>
+        <button class="btn" id="adguard-save" type="submit">Opslaan en testen</button>
         <p id="adguard-status" role="status"></p>
       </form>
       <p id="adguard-connection" role="status" aria-live="polite"></p>
@@ -325,7 +326,7 @@
         <label for="budget-limit">Limiet (GB)</label>
         <input id="budget-limit" type="number" inputmode="decimal" min="0" max="1000000" step="any" required aria-describedby="budget-config-status">
         <label for="budget-source">Bron</label>
-        <select id="budget-source">
+        <select class="form-select" id="budget-source">
           <option value="modem">Modem</option>
           <option value="openwrt">OpenWrt WAN</option>
           <option value="host">Server</option>
@@ -334,7 +335,7 @@
         <input id="budget-reset-day" type="number" inputmode="numeric" min="1" max="28" step="1" required>
         <label for="budget-warn">Waarschuwen bij (% van de limiet)</label>
         <input id="budget-warn" type="number" inputmode="numeric" min="1" max="99" step="1" required>
-        <button id="budget-config-save" type="submit">Opslaan</button>
+        <button class="btn" id="budget-config-save" type="submit">Opslaan</button>
         <p id="budget-config-status" role="status"></p>
       </form>
     </section>
@@ -345,8 +346,8 @@
         <label for="calibration-used">Verbruikt volgens je provider (GB)</label>
         <input id="calibration-used" type="number" inputmode="decimal" min="0" step="any" required aria-describedby="calibration-hint calibration-status">
         <p id="calibration-hint"></p>
-        <button id="calibration-save" type="submit">Opslaan</button>
-        <button id="calibration-clear" type="button" hidden>Correctie wissen</button>
+        <button class="btn" id="calibration-save" type="submit">Opslaan</button>
+        <button class="btn" id="calibration-clear" type="button" hidden>Correctie wissen</button>
         <p id="calibration-status" role="status"></p>
       </form>
     </section>
@@ -357,8 +358,8 @@
     <p id="ha-setup-status" role="status"></p>
     <ol id="ha-setup-steps"></ol>
     <form method="dialog">
-      <button id="retry-ha-setup" type="button">Opnieuw controleren</button>
-      <button type="submit">Sluiten</button>
+      <button class="btn" id="retry-ha-setup" type="button">Opnieuw controleren</button>
+      <button class="btn" type="submit">Sluiten</button>
     </form>
   </dialog>
 </main>

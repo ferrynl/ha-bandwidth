@@ -2437,7 +2437,7 @@ function refresh() {
 
 
 /* Standalone navigation uses the existing controls, preserving all view handlers. */
-if (!embeddedCard && !shared) {
+if (!embeddedCard && !shared && document.defaultView) {
   const root = document.querySelector("main");
   const nav = el("dashboard-nav");
   const sources = dashboardPage.querySelector("nav");
@@ -2465,13 +2465,16 @@ if (!embeddedCard && !shared) {
   if (!theme.value) theme.value="auto";
   function applyTheme(){
     document.body.dataset.theme=theme.value;
+    document.documentElement.setAttribute("data-bs-theme",theme.value==="auto"?(storage.matchMedia?.("(prefers-color-scheme: dark)").matches?"dark":"light"):theme.value);
     try { storage.localStorage.setItem("ha-bandwidth.theme",theme.value); } catch {}
   }
   theme.addEventListener("change",applyTheme);
   applyTheme();
+  storage.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change",applyTheme);
   toolbar.append(toggle,theme);
   root.querySelector("header").append(toolbar);
   root.classList.add("app-shell");
+  for(const button of [toggle,...nav.querySelectorAll("button"),...sources.querySelectorAll("button")]) button.classList.add("btn");
   sources.classList.add("source-navigation");
   nav.insertBefore(sources,settingsLink);
   toggle.addEventListener("click",()=>{
@@ -2485,12 +2488,12 @@ if (!embeddedCard && !shared) {
     const original=sources.querySelector('[data-kind="'+key+'"]');
     const button=document.createElement("button");
     button.type="button"; button.textContent=original.textContent;
-    button.dataset.mobileKind=key;
+    button.dataset.mobileKind=key; button.classList.add("btn");
     button.addEventListener("click",()=>{dashboardLink.click();original.click();root.classList.remove("mobile-menu-open");});
     mobile.append(button);
   }
   const more=document.createElement("button");
-  more.type="button";more.textContent=labels[1];
+  more.classList.add("btn");more.type="button";more.textContent=labels[1];
   more.setAttribute("aria-controls","dashboard-nav");
   more.setAttribute("aria-expanded","false");
   more.addEventListener("click",()=>more.setAttribute("aria-expanded",String(root.classList.toggle("mobile-menu-open"))));
@@ -2511,6 +2514,19 @@ if (!embeddedCard && !shared) {
   });
   mobile.addEventListener("click",()=>{more.setAttribute("aria-expanded",String(root.classList.contains("mobile-menu-open")));syncNav();});
   syncNav();
+  const iconNames={host:"server",app:"apps",peer:"world",device:"devices",compare:"arrows-exchange",live:"activity",stability:"network",backup:"database"};
+  fetch("./tabler-icons.json").then(response=>{if(!response.ok)throw Error("Icons unavailable");return response.json();}).then(icons=>{
+    const add=(button,name)=>{
+      if(!icons[name])return;
+      const svg=new DOMParser().parseFromString(icons[name],"image/svg+xml").documentElement;
+      if(svg.localName!=="svg")return;
+      svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
+      svg.classList.add("nav-icon");button.prepend(svg);
+    };
+    add(dashboardLink,"dashboard");add(settingsLink,"settings");add(toggle,"menu-2");add(more,"dots");
+    for(const button of sources.querySelectorAll("[data-kind]"))add(button,iconNames[button.dataset.kind]);
+    for(const button of mobile.querySelectorAll("[data-mobile-kind]"))add(button,iconNames[button.dataset.mobileKind]);
+  }).catch(()=>{ /* Text navigation remains available. */ });
 }
 
 let liveBusy = false;

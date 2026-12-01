@@ -67,6 +67,10 @@ STATIC_FILES = {
     "/dashboard.js": ("dashboard.js", "text/javascript; charset=utf-8"),
     "/dashboard.css": ("dashboard.css", "text/css; charset=utf-8"),
 }
+if (ROOT / "tabler.css").is_file():
+    STATIC_FILES["/tabler.css"] = ("tabler.css", "text/css; charset=utf-8")
+if (ROOT / "tabler-icons.json").is_file():
+    STATIC_FILES["/tabler-icons.json"] = ("tabler-icons.json", "application/json")
 STATIC_ASSETS = {route: ((ROOT / name).read_bytes(), kind) for route, (name, kind) in STATIC_FILES.items()}
 PERIODS = {"day": 13, "week": 10, "month": 10, "year": 7}
 
