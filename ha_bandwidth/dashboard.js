@@ -2435,6 +2435,84 @@ function refresh() {
   else load();
 }
 
+
+/* Standalone navigation uses the existing controls, preserving all view handlers. */
+if (!embeddedCard && !shared) {
+  const root = document.querySelector("main");
+  const nav = el("dashboard-nav");
+  const sources = dashboardPage.querySelector("nav");
+  const labels = {
+    nl:["Menu","Meer","Thema","Licht","Donker","Systeem"],
+    en:["Menu","More","Theme","Light","Dark","System"],
+    es:["Menú","Más","Tema","Claro","Oscuro","Sistema"],
+    de:["Menü","Mehr","Design","Hell","Dunkel","System"]
+  }[language];
+  const toolbar = document.createElement("div");
+  toolbar.className = "shell-toolbar";
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.textContent = labels[0];
+  toggle.setAttribute("aria-expanded","true");
+  toggle.setAttribute("aria-controls","dashboard-nav");
+  const theme = document.createElement("select");
+  theme.setAttribute("aria-label",labels[2]);
+  ["auto","light","dark"].forEach((value,i)=>{
+    const option = document.createElement("option");
+    option.value=value; option.textContent=labels[[5,3,4][i]]; theme.append(option);
+  });
+  const storage = document.defaultView;
+  try { theme.value=storage.localStorage.getItem("ha-bandwidth.theme") || "auto"; } catch {}
+  if (!theme.value) theme.value="auto";
+  function applyTheme(){
+    document.body.dataset.theme=theme.value;
+    try { storage.localStorage.setItem("ha-bandwidth.theme",theme.value); } catch {}
+  }
+  theme.addEventListener("change",applyTheme);
+  applyTheme();
+  toolbar.append(toggle,theme);
+  root.querySelector("header").append(toolbar);
+  root.classList.add("app-shell");
+  sources.classList.add("source-navigation");
+  nav.insertBefore(sources,settingsLink);
+  toggle.addEventListener("click",()=>{
+    const collapsed=root.classList.toggle("nav-collapsed");
+    toggle.setAttribute("aria-expanded",String(!collapsed));
+  });
+  const mobile = document.createElement("nav");
+  mobile.className="mobile-navigation";
+  mobile.setAttribute("aria-label",labels[0]);
+  for(const key of ["host","device","live","stability"]){
+    const original=sources.querySelector('[data-kind="'+key+'"]');
+    const button=document.createElement("button");
+    button.type="button"; button.textContent=original.textContent;
+    button.dataset.mobileKind=key;
+    button.addEventListener("click",()=>{dashboardLink.click();original.click();root.classList.remove("mobile-menu-open");});
+    mobile.append(button);
+  }
+  const more=document.createElement("button");
+  more.type="button";more.textContent=labels[1];
+  more.setAttribute("aria-controls","dashboard-nav");
+  more.setAttribute("aria-expanded","false");
+  more.addEventListener("click",()=>more.setAttribute("aria-expanded",String(root.classList.toggle("mobile-menu-open"))));
+  mobile.append(more);root.append(mobile);
+  function syncNav(){
+    const settings=!settingsPage.hidden;
+    for(const button of mobile.querySelectorAll("[data-mobile-kind]")){
+      button.setAttribute("aria-pressed",String(!settings && sources.querySelector('[data-kind="'+button.dataset.mobileKind+'"]').getAttribute("aria-pressed")==="true"));
+    }
+  }
+  nav.addEventListener("click",event=>{
+    if(event.target.closest("button")){
+      if(event.target.closest("[data-kind]")) dashboardLink.click();
+      root.classList.remove("mobile-menu-open");
+      more.setAttribute("aria-expanded","false");
+      syncNav();
+    }
+  });
+  mobile.addEventListener("click",()=>{more.setAttribute("aria-expanded",String(root.classList.contains("mobile-menu-open")));syncNav();});
+  syncNav();
+}
+
 let liveBusy = false;
 const unsubscribe = shared?.subscribe(state => {
   ({period, source, sourceLabel} = state);
