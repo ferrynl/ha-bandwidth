@@ -2487,9 +2487,9 @@ if (!embeddedCard && !shared && document.defaultView) {
   for(const key of ["host","device","live","stability"]){
     const original=sources.querySelector('[data-kind="'+key+'"]');
     const button=document.createElement("button");
-    button.type="button"; button.textContent=original.textContent;
+    button.type="button"; button.textContent=key==="stability"?({nl:"Netwerk",en:"Network",es:"Red",de:"Netzwerk"}[language] || "Network"):original.textContent;
     button.dataset.mobileKind=key; button.classList.add("btn");
-    button.addEventListener("click",()=>{dashboardLink.click();original.click();root.classList.remove("mobile-menu-open");});
+    button.addEventListener("click",()=>{selectPage(false);original.click();root.classList.remove("mobile-menu-open");document.defaultView.scrollTo(0,0);});
     mobile.append(button);
   }
   const more=document.createElement("button");
@@ -2497,7 +2497,7 @@ if (!embeddedCard && !shared && document.defaultView) {
   more.setAttribute("aria-controls","dashboard-nav");
   more.setAttribute("aria-expanded","false");
   more.addEventListener("click",()=>more.setAttribute("aria-expanded",String(root.classList.toggle("mobile-menu-open"))));
-  mobile.append(more);root.append(mobile);
+  mobile.append(more);root.querySelector("header").after(mobile);
   function syncNav(){
     const settings=!settingsPage.hidden;
     for(const button of mobile.querySelectorAll("[data-mobile-kind]")){
@@ -2506,7 +2506,7 @@ if (!embeddedCard && !shared && document.defaultView) {
   }
   nav.addEventListener("click",event=>{
     if(event.target.closest("button")){
-      if(event.target.closest("[data-kind]")) dashboardLink.click();
+      if(event.target.closest("[data-kind]")) selectPage(false);
       root.classList.remove("mobile-menu-open");
       more.setAttribute("aria-expanded","false");
       syncNav();
