@@ -5,6 +5,7 @@ import threading
 import time
 import unittest
 from io import BytesIO
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -13,6 +14,56 @@ import nextdns_probe
 
 
 class NetworkStabilityTest(unittest.TestCase):
+    def test_load_phase_compares_only_pings_that_overlap_transfer(self):
+        target = {"id": "router", "address": "192.168.1.1"}
+        samples = [90, 90, 10, 11, None, 12, 14, 99]
+        with (patch.object(stability, "load_transfer", return_value=(100.5, 101.5, 4_000_000)),
+              patch.object(stability, "measure_ping", return_value={"samples_ms": samples}),
+              patch.object(stability.time, "monotonic", return_value=100)):
+            result = stability.load_phase("download", [target], None)
+        self.assertEqual(result["targets"]["router"], {"samples": 5, "replies": 4, "p95_ms": 14})
+        self.assertEqual(result["mbps"], 64)
+
+    def test_upload_window_ends_when_last_byte_is_sent(self):
+        output = "200 0.1 3.9 1.6 4.0 0 64000"
+        with (patch.object(stability.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, output)) as process,
+              patch.object(stability.time, "monotonic", return_value=100)):
+            self.assertEqual(stability.load_transfer("upload", Path("test-upload")), (100.1, 101.6, 64000))
+        self.assertIn("https://speed.cloudflare.com/__up", process.call_args.args[0])
+
+    def test_background_data_is_persisted_separately_and_expires(self):
+        ping = {"p95_ms": 13, "loss_pct": 5, "jitter_ms": 2, "samples_ms": [13]}
+        result = {"targets": [{"id": "router", "ping": ping}], "advice": ["lan_unstable"]}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(stability, "run_measurement", return_value=result):
+            path = Path(tmp) / "network-stability.json"
+            monitor = stability.NetworkStability(path)
+            monitor.background = [{"started_at": (datetime.now(UTC) - timedelta(days=2)).isoformat()}]
+            started = stability.now()
+            monitor._run({"mode": "background", "started_at": started}, "", "", {}, lambda: {"rx_bps": 8000})
+            saved = stability.NetworkStability(path).recent_background()
+            self.assertEqual(len(saved), 1)
+            self.assertEqual(saved[0]["traffic"]["rx_bps"], 8000)
+            self.assertNotIn("samples_ms", saved[0]["targets"]["router"])
+            self.assertEqual(monitor.snapshot()["history"], [])
+
+    def test_wifi_deltas_and_transitions(self):
+        from monitor import wifi_diagnostics
+
+        mac = "01:02:03:04:05:06"
+        hosts = {"192.168.1.45": {"mac": mac, "name": "Telefoon"}}
+        first = datetime.now(UTC)
+        link = {"connection": "Wifi 5 GHz", "port": "wlan0-ap0", "ssid": "wifi",
+                "wireless": {"signal": -63, "noise": -95, "tx_retries": 40}}
+        history, report = wifi_diagnostics({mac: link}, hosts, {}, first)
+        self.assertIsNone(report["devices"][0]["tx_retries"])
+        history, report = wifi_diagnostics({mac: {**link, "wireless": {**link["wireless"], "tx_retries": 51}}},
+                                           hosts, history, first + timedelta(seconds=30))
+        self.assertEqual(report["devices"][0]["tx_retries"], 11)
+        history, report = wifi_diagnostics({mac: {**link, "connection": "Via mesh", "port": "wlan1-mesh0"}},
+                                           hosts, history, first + timedelta(seconds=60))
+        self.assertEqual(report["devices"][0]["changes"][0]["to"], "wlan1-mesh0")
+        self.assertIsNone(report["devices"][0]["tx_retries"])
+
     def test_ping_loss_and_jitter_only_use_consecutive_replies(self):
         output = """64 bytes from 1.1.1.1: seq=0 ttl=60 time=9.0 ms
 64 bytes from 1.1.1.1: seq=1 ttl=60 time=13.0 ms

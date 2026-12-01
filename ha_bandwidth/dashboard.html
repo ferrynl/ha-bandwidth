@@ -56,7 +56,7 @@
     <p>De test meet vanaf Home Assistant. Heb je vooral problemen op wifi? Vergelijk de resultaten met een test op het apparaat dat last heeft.</p>
     <h3>Huidige netwerkstatus</h3>
     <p id="stability-current-time"></p>
-    <small>Metingen ouder dan vijf minuten worden automatisch vernieuwd zolang dit tabblad open is.</small>
+    <small>Achtergrondmetingen lopen ook als dit tabblad gesloten is.</small>
     <div class="stability-overview" id="stability-overview"></div>
     <form id="stability-form" class="controls">
       <label for="stability-mode">Testduur</label>
@@ -64,9 +64,11 @@
         <option value="quick">Snelle test · ca. 15–30 seconden</option>
         <option value="extended">Uitgebreide test · ca. 1 minuut</option>
         <option value="jitter">Jittertest · ca. 2 minuten</option>
+        <option value="loaded">Latentie onder belasting · ca. 30 seconden</option>
       </select>
       <button id="stability-start" type="submit">Start netwerktest</button>
     </form>
+    <p id="stability-load-note" hidden>Deze handmatige test verstuurt maximaal 32 MiB en haalt maximaal 64 MiB op bij Cloudflare.</p>
     <div id="stability-animation" class="stability-animation" hidden aria-hidden="true">
       <span class="stability-signal"><i></i><i></i><i></i><i></i></span>
       <span class="stability-wave"><i></i><i></i><i></i></span>
@@ -111,6 +113,15 @@
         <tbody id="stability-rows"></tbody>
       </table></div>
       <p id="stability-dns"></p>
+      <section id="stability-load-result" hidden>
+        <h3>Latentie onder belasting</h3>
+        <p id="stability-load-rates"></p>
+        <div class="table-scroll"><table>
+          <thead><tr><th scope="col">Doel</th><th scope="col">P95 in rust</th><th scope="col">P95 tijdens download</th><th scope="col">P95 tijdens upload</th></tr></thead>
+          <tbody id="stability-load-rows"></tbody>
+        </table></div>
+        <p>Een streep betekent dat er tijdens de overdracht te weinig geldige pingantwoorden waren.</p>
+      </section>
       <section id="stability-nextdns-results" hidden>
         <h3>NextDNS rechtstreeks</h3>
         <div class="table-scroll"><table>
@@ -122,6 +133,28 @@
       <p>Jitter is het gemiddelde verschil in vertraging tussen opeenvolgende pingantwoorden.</p>
       <p>P95 laat de waarde zien waar 95% van de meetpunten op of onder blijft. De uitvalreeks telt gemiste pings achter elkaar.</p>
     </div>
+    <details class="stability-settings" id="stability-background">
+      <summary>Netwerkgeschiedenis · laatste 24 uur</summary>
+      <p>Elke vijf minuten meet HA-Bandwidth ping, pakketverlies en jitter. De verkeergrafiek toont de gemeten snelheid rond hetzelfde tijdstip.</p>
+      <div class="stability-charts">
+        <figure><figcaption>P95-ping over 24 uur</figcaption><button type="button" data-expand-chart="stability-background-ping">Vergroten</button><div id="stability-background-ping"></div></figure>
+        <figure><figcaption>Jitter over 24 uur</figcaption><button type="button" data-expand-chart="stability-background-jitter">Vergroten</button><div id="stability-background-jitter"></div></figure>
+        <figure><figcaption>Pakketverlies over 24 uur</figcaption><button type="button" data-expand-chart="stability-background-loss">Vergroten</button><div id="stability-background-loss"></div></figure>
+        <figure><figcaption>Download en upload over 24 uur</figcaption><button type="button" data-expand-chart="stability-background-traffic">Vergroten</button><div id="stability-background-traffic"></div></figure>
+      </div>
+      <h3>Recente afwijkingen</h3>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Tijd</th><th scope="col">Afwijking</th><th scope="col">Download / upload</th></tr></thead>
+        <tbody id="stability-background-events"></tbody>
+      </table></div>
+    </details>
+    <details class="stability-settings" id="stability-wifi">
+      <summary>Wifi- en mesh-diagnose per apparaat</summary>
+      <p id="stability-wifi-status" role="status"></p>
+      <label for="stability-wifi-client">Apparaat</label> <select id="stability-wifi-client"></select>
+      <dl id="stability-wifi-info"></dl>
+      <ul id="stability-wifi-changes"></ul>
+    </details>
   </section>
   <section class="card live-panel" id="live-panel" hidden aria-label="Live netwerkverkeer">
     <div class="section-head"><h2>Live netwerkverkeer</h2><span id="live-freshness" role="status">Wachten op metingen…</span></div>

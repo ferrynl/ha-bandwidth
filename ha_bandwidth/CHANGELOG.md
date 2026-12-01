@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0
+
+- Start handmatig **Latentie onder belasting** voor P95-ping in rust, tijdens download en tijdens upload. De test gebruikt maximaal 64 MiB download en 32 MiB upload.
+- Bekijk maximaal 24 uur achtergrondmetingen, met markeringen voor afwijkingen en dataverkeer rond hetzelfde tijdstip.
+- Zie per door OpenWrt waargenomen wifi- of mesh-apparaat signaalsterkte, ruis, hertransmissies en zichtbare aansluitingswisselingen.
+- Zet in een vergrote grafiek lijnen aan of uit en lees de exacte meettijd en waarde af met de muis of schuifregelaar.
+
 ## 0.19.4
 
 - De vier netwerkstabiliteitsgrafieken tonen ook NextDNS. Nieuwe tests bewaren tijdstippen, reactietijden en mislukte DNS-opvragen per protocol. Oude Google-meetpunten zijn verborgen.

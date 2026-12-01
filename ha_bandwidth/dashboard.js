@@ -3,6 +3,36 @@ export function mountDashboard(document, fetch, pageUrl, shared) {
 const locales = {nl: "nl-NL", en: "en-GB", es: "es-ES", de: "de-DE"};
 const translationColumn = {en: 0, es: 1, de: 2};
 const translations = new Map([
+  ["Achtergrondmetingen lopen ook als dit tabblad gesloten is.",["Background measurements continue when this tab is closed.","Las mediciones continúan con esta pestaña cerrada.","Hintergrundmessungen laufen auch bei geschlossenem Tab."]],
+  ["Latentie onder belasting · ca. 30 seconden",["Loaded latency · about 30 seconds","Latencia bajo carga · unos 30 segundos","Latenz unter Last · ca. 30 Sekunden"]],
+  ["Deze handmatige test verstuurt maximaal 32 MiB en haalt maximaal 64 MiB op bij Cloudflare.",["This manual test sends up to 32 MiB and downloads up to 64 MiB from Cloudflare.","Esta prueba manual envía hasta 32 MiB y descarga hasta 64 MiB de Cloudflare.","Der manuelle Test sendet bis zu 32 MiB und lädt bis zu 64 MiB von Cloudflare."]],
+  ["Latentie onder belasting",["Loaded latency","Latencia bajo carga","Latenz unter Last"]],
+  ["P95 in rust",["Idle P95","P95 en reposo","P95 im Leerlauf"]],
+  ["P95 tijdens download",["Download P95","P95 durante descarga","P95 beim Download"]],
+  ["P95 tijdens upload",["Upload P95","P95 durante subida","P95 beim Upload"]],
+  ["Een streep betekent dat er tijdens de overdracht te weinig geldige pingantwoorden waren.",["A dash means the transfer window contained too few valid ping replies.","Un guion indica que hubo muy pocas respuestas de ping válidas durante la transferencia.","Ein Strich bedeutet, dass es während der Übertragung zu wenige gültige Ping-Antworten gab."]],
+  ["Gemeten belasting: download {down} · upload {up}.",["Measured load: download {down} · upload {up}.","Carga medida: descarga {down} · subida {up}.","Gemessene Last: Download {down} · Upload {up}."]],
+  ["Netwerkgeschiedenis · laatste 24 uur",["Network history · last 24 hours","Historial de red · últimas 24 horas","Netzwerkverlauf · letzte 24 Stunden"]],
+  ["Elke vijf minuten meet HA-Bandwidth ping, pakketverlies en jitter. De verkeergrafiek toont de gemeten snelheid rond hetzelfde tijdstip.",["HA-Bandwidth measures ping, packet loss and jitter every five minutes. The traffic chart shows the rate measured around the same time.","HA-Bandwidth mide ping, pérdida y fluctuación cada cinco minutos. El gráfico muestra el tráfico medido alrededor de ese momento.","HA-Bandwidth misst Ping, Paketverlust und Jitter alle fünf Minuten. Das Verkehrsdiagramm zeigt die ungefähr zeitgleich gemessene Rate."]],
+  ["P95-ping over 24 uur",["P95 ping over 24 hours","Ping P95 en 24 horas","P95-Ping über 24 Stunden"]],
+  ["Jitter over 24 uur",["Jitter over 24 hours","Fluctuación en 24 horas","Jitter über 24 Stunden"]],
+  ["Pakketverlies over 24 uur",["Packet loss over 24 hours","Pérdida de paquetes en 24 horas","Paketverlust über 24 Stunden"]],
+  ["Download en upload over 24 uur",["Download and upload over 24 hours","Descarga y subida en 24 horas","Download und Upload über 24 Stunden"]],
+  ["Recente afwijkingen",["Recent anomalies","Anomalías recientes","Letzte Auffälligkeiten"]],
+  ["Afwijking",["Anomaly","Anomalía","Auffälligkeit"]],
+  ["Download / upload",["Download / upload","Descarga / subida","Download / Upload"]],
+  ["Geen afwijkingen gemeten.",["No anomalies measured.","No se midieron anomalías.","Keine Auffälligkeiten gemessen."]],
+  ["Wachten op de eerste achtergrondmeting.",["Waiting for the first background measurement.","Esperando la primera medición en segundo plano.","Warten auf die erste Hintergrundmessung."]],
+  ["Wifi- en mesh-diagnose per apparaat",["Per-device Wi-Fi and mesh diagnostics","Diagnóstico de wifi y malla por dispositivo","WLAN- und Mesh-Diagnose pro Gerät"]],
+  ["Signaalsterkte",["Signal strength","Intensidad de señal","Signalstärke"]],
+  ["Ruis",["Noise","Ruido","Rauschen"]],
+  ["Hertransmissies sinds vorige meting",["Retries since the previous reading","Reintentos desde la lectura anterior","Wiederholungen seit der letzten Messung"]],
+  ["Mislukte verzendingen sinds vorige meting",["Failed transmissions since the previous reading","Transmisiones fallidas desde la lectura anterior","Fehlgeschlagene Übertragungen seit der letzten Messung"]],
+  ["Geen wisselingen waargenomen.",["No changes observed.","No se observaron cambios.","Keine Wechsel beobachtet."]],
+  ["Stel OpenWrt in om wifi en mesh te meten.",["Configure OpenWrt to measure Wi-Fi and mesh.","Configura OpenWrt para medir el wifi y la malla.","Konfiguriere OpenWrt für WLAN- und Mesh-Messung."]],
+  ["OpenWrt heeft nog geen wifi- of mesh-apparaten gerapporteerd.",["OpenWrt has not reported Wi-Fi or mesh devices yet.","OpenWrt aún no ha informado de dispositivos wifi o de malla.","OpenWrt hat noch keine WLAN- oder Mesh-Geräte gemeldet."]],
+  ["OpenWrt toont de aansluitingen die de gekoppelde router kan waarnemen.",["OpenWrt shows the connections visible to the linked router.","OpenWrt muestra las conexiones visibles para el router enlazado.","OpenWrt zeigt die für den verbundenen Router sichtbaren Verbindungen."]],
+  ["Meetpunt kiezen",["Choose a data point","Elegir punto de medición","Messpunkt auswählen"]],
   ["Vergroten",["Expand","Ampliar","Vergrößern"]],
   ["Vertraging tijdens deze test",["Latency during this test","Latencia durante esta prueba","Latenz während dieses Tests"]],
   ["Verlies over tijd",["Loss over time","Pérdidas a lo largo del tiempo","Verluste im Zeitverlauf"]],
@@ -1296,6 +1326,7 @@ const stabilityColors = {
   router: "#65e1ad", cloudflare: "#76bbff", quad9: "#f4be68",
   doh: "#ce9bff", dot: "#ff96c1", ipv4_primary: "#ff8e76", ipv4_secondary: "#9ad8ef",
   ipv6_primary: "#cae578", ipv6_secondary: "#f4dad0",
+  background_events: "#ff906b", traffic_down: "#76bbff", traffic_up: "#65e1ad",
 };
 const nextdnsNames = {
   doh: "DNS-over-HTTPS", dot: "DNS-over-TLS", ipv6_primary: "IPv6 · 1", ipv6_secondary: "IPv6 · 2",
@@ -1303,7 +1334,15 @@ const nextdnsNames = {
 };
 const dnsChartNames = {doh: "DoH", dot: "DoT", ipv4_primary: "IPv4 1", ipv4_secondary: "IPv4 2",
   ipv6_primary: "IPv6 1", ipv6_secondary: "IPv6 2"};
-const stabilityLabel = id => stabilityNames[id] ?? "NextDNS " + dnsChartNames[id];
+const diagnosticNames = {background_events: "Afwijking", traffic_down: "Download", traffic_up: "Upload"};
+const stabilityLabel = id => stabilityNames[id] ?? (diagnosticNames[id] ? t(diagnosticNames[id]) : "NextDNS " + dnsChartNames[id]);
+const chartModels = new Map();
+const chartVisibility = new Map();
+const chartPeak = series => {
+  const peak = Math.max(1, ...series.flatMap(line => line.values));
+  const step = 10 ** Math.floor(Math.log10(peak));
+  return Math.ceil(peak / step) * step;
+};
 const visibleTargets = run => run?.targets?.filter(target => Object.hasOwn(stabilityNames, target.id)) ?? [];
 const milliseconds = value => value == null ? "—" : t("{value} ms", {value: format.format(value)});
 const percent = value => value == null ? "—" : t("{value}%", {value: format.format(value)});
@@ -1354,6 +1393,7 @@ function renderCurrentStability(run) {
 function stabilityChart(id, heading, series, labels, unit, scale, timeline) {
   const container = el(id);
   const available = series.filter(line => line.values.some(Number.isFinite));
+  chartModels.delete(id);
   if (!available.length) {
     container.textContent = t("Start een nieuwe test voor de pinggrafiek.");
     return;
@@ -1364,6 +1404,10 @@ function stabilityChart(id, heading, series, labels, unit, scale, timeline) {
   const last = Math.max(1, labels.length - 1);
   const y = value => bottom - value / scale * (bottom - top);
   const x = index => left + index / last * (right - left);
+  const samplePosition = (line, index) => timeline
+    ? (line.offsets?.[index] ?? index * timeline.interval) / timeline.duration
+    : index / last;
+  chartModels.set(id, {available, labels, unit, timeline, width, left, right, top, bottom, samplePosition});
   const graph = svg("svg", {viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": t(heading)});
   for (const value of [0, scale / 2, scale]) {
     graph.append(svg("line", {x1: left, x2: right, y1: y(value), y2: y(value), stroke: "currentColor", opacity: ".25"}));
@@ -1380,23 +1424,28 @@ function stabilityChart(id, heading, series, labels, unit, scale, timeline) {
   }
   const legend = document.createElement("div");
   legend.className = "stability-chart-key";
-  for (const {id: target, values, offsets} of available) {
+  for (const line of available) {
+    const {id: target, values, offsets} = line;
     const color = stabilityColors[target];
+    const group = svg("g", {"data-stability-series": target});
     let path = "";
     values.forEach((value, index) => {
       if (!Number.isFinite(value)) return;
       const seconds = offsets?.[index] ?? index * (timeline?.interval ?? 1);
-      const px = timeline ? left + seconds / timeline.duration * (right - left) : x(index), py = y(value);
-      path += (Number.isFinite(values[index - 1]) ? " L" : " M") + px + " " + py;
-      if (values.length > 100 && (Number.isFinite(values[index - 1]) || Number.isFinite(values[index + 1]))) return;
+      const px = timeline ? left + samplePosition(line, index) * (right - left) : x(index), py = y(value);
+      if (target !== "background_events") {
+        path += (Number.isFinite(values[index - 1]) ? " L" : " M") + px + " " + py;
+        if (values.length > 100 && (Number.isFinite(values[index - 1]) || Number.isFinite(values[index + 1]))) return;
+      }
       const point = svg("circle", {cx: px, cy: py, r: 2.5, fill: color});
       const tooltip = svg("title");
       const label = timeline ? format.format(seconds) + " s" : labels[index];
       tooltip.textContent = stabilityLabel(target) + " · " + label + " · " + unit(value);
       point.append(tooltip);
-      graph.append(point);
+      group.append(point);
     });
-    graph.prepend(svg("path", {d: path, fill: "none", stroke: color, "stroke-width": 1.6}));
+    if (path) group.prepend(svg("path", {d: path, fill: "none", stroke: color, "stroke-width": 1.6}));
+    graph.append(group);
     const key = document.createElement("span");
     key.style.setProperty("--series-color", color);
     key.textContent = stabilityLabel(target);
@@ -1413,20 +1462,15 @@ function renderStabilityCharts(run) {
     offsets: (result.samples ?? []).map(point => point.elapsed_s)}));
   const latency = [...ping, ...dns];
   const count = Math.max(0, ...ping.map(line => line.values.length));
-  const axisPeak = series => {
-    const peak = Math.max(1, ...series.flatMap(line => line.values));
-    const step = 10 ** Math.floor(Math.log10(peak));
-    return Math.ceil(peak / step) * step;
-  };
   const duration = Math.max(interval, (count - 1) * interval, ...dns.flatMap(line => line.offsets));
   const offsets = ["0 s", format.format(duration) + " s"];
-  const timeline = {interval, duration};
+  const timeline = {interval, duration, startedAt: run.started_at};
   stabilityChart("stability-latency-chart", "Vertraging tijdens deze test", latency,
-    offsets, milliseconds, axisPeak(latency), timeline);
+    offsets, milliseconds, chartPeak(latency), timeline);
   const variations = latency.map(({id, values, offsets: sampleOffsets}) => ({id, offsets: sampleOffsets, values: values.map((value, index) =>
     Number.isFinite(value) && Number.isFinite(values[index - 1]) ? Math.abs(value - values[index - 1]) : null)}));
   stabilityChart("stability-jitter-chart", "Jitter tijdens deze test", variations,
-    offsets, milliseconds, axisPeak(variations), timeline);
+    offsets, milliseconds, chartPeak(variations), timeline);
   if (count) {
     const note = document.createElement("small");
     note.textContent = t("Punten zonder antwoord blijven leeg in de pinggrafiek.");
@@ -1450,7 +1494,7 @@ function renderStabilityCharts(run) {
     entry.targets.find(target => target.id === id)?.ping?.jitter_ms ?? null)}));
   jitterHistory.push(...dnsHistory(comparable, (result, entry) => entry.mode === run.mode ? result.jitter_ms : null));
   stabilityChart("stability-jitter-history", "Gemiddelde jitter over tijd", jitterHistory,
-    comparable.map(entry => time.format(new Date(entry.started_at))), milliseconds, axisPeak(jitterHistory));
+    comparable.map(entry => time.format(new Date(entry.started_at))), milliseconds, chartPeak(jitterHistory));
   el("stability-jitter-history-note").textContent = t("Meetinterval voor deze vergelijking: {interval} s.",
     {interval: format.format(interval)});
 }
@@ -1492,6 +1536,7 @@ function renderStability() {
     received: dns.received, sent: dns.sent, average: duration(dns.avg_ms), peak: duration(dns.max_ms),
   });
   renderStabilityCharts(run);
+  renderLoadedLatency(run);
   if (expandedChart.open) copyExpandedChart();
   const nextdns = run.nextdns ?? [];
   el("stability-nextdns-results").hidden = !nextdns.length;
@@ -1510,14 +1555,217 @@ function renderStability() {
   }));
 }
 
+function diagnosticRow(cells) {
+  const row = document.createElement("tr");
+  for (const value of cells) {
+    const cell = document.createElement("td");
+    cell.textContent = value;
+    row.append(cell);
+  }
+  return row;
+}
+
+function renderLoadedLatency(run) {
+  const phases = run.under_load;
+  el("stability-load-result").hidden = !phases;
+  if (!phases) return;
+  const showRate = phase => phase.mbps == null ? "–" : format.format(phase.mbps) + " Mbit/s";
+  el("stability-load-rates").textContent = t("Gemeten belasting: download {down} · upload {up}.", {
+    down: showRate(phases.download), up: showRate(phases.upload),
+  });
+  el("stability-load-rows").replaceChildren(...visibleTargets(run).map(target => {
+    const idle = target.ping?.p95_ms;
+    function phaseLabel(phase) {
+      const loaded = phase.targets[target.id]?.p95_ms;
+      if (idle == null || loaded == null) return milliseconds(loaded);
+      const difference = loaded - idle;
+      return milliseconds(loaded) + " (" + (difference > 0 ? "+" : "") + milliseconds(difference) + ")";
+    }
+    return diagnosticRow([stabilityLabel(target.id), milliseconds(idle), phaseLabel(phases.download), phaseLabel(phases.upload)]);
+  }));
+}
+
+const wifiClients = el("stability-wifi-client");
+let wifiDevices = [];
+let diagnosticsRequestedAt = 0;
+const diagnosticTime = new Intl.DateTimeFormat(locale, {dateStyle: "short", timeStyle: "medium"});
+const formatRate = value => value == null ? "–" : format.format(value) + " Mbit/s";
+
+function renderWifiClient() {
+  const selected = wifiDevices.find(device => device.mac === wifiClients.value);
+  const fields = el("stability-wifi-info");
+  const changes = el("stability-wifi-changes");
+  fields.replaceChildren();
+  changes.replaceChildren();
+  if (!selected) return;
+  const radio = selected.radio;
+  for (const [label, value] of [
+    ["Verbinding", [selected.connection, selected.port, selected.ssid].filter(Boolean).join(" · ")],
+    ["Signaalsterkte", radio.signal == null ? "–" : radio.signal + " dBm"],
+    ["Ruis", radio.noise == null ? "–" : radio.noise + " dBm"],
+    ["Hertransmissies sinds vorige meting", selected.tx_retries ?? "–"],
+    ["Mislukte verzendingen sinds vorige meting", selected.tx_failed ?? "–"],
+  ]) {
+    const term = document.createElement("dt"), detail = document.createElement("dd");
+    term.textContent = t(label);
+    detail.textContent = value;
+    fields.append(term, detail);
+  }
+  for (const event of [...selected.changes].reverse()) {
+    const item = document.createElement("li");
+    item.textContent = diagnosticTime.format(new Date(event.time)) + " · " + event.from + " → " + event.to;
+    changes.append(item);
+  }
+  if (!selected.changes.length) {
+    const item = document.createElement("li");
+    item.textContent = t("Geen wisselingen waargenomen.");
+    changes.append(item);
+  }
+}
+
+wifiClients.addEventListener("change", renderWifiClient);
+el("stability-mode").addEventListener("change", event => {
+  el("stability-load-note").hidden = event.currentTarget.value !== "loaded";
+});
+
+function renderBackground(records) {
+  const entries = [...records].reverse();
+  const dates = entries.map(entry => diagnosticTime.format(new Date(entry.started_at)));
+  const first = Date.parse(entries[0]?.started_at);
+  const offsets = entries.map(entry => (Date.parse(entry.started_at) - first) / 1000);
+  const timeline = {startedAt: entries[0]?.started_at, duration: Math.max(1, ...offsets), interval: 1};
+  const seriesByTarget = field => Object.keys(stabilityNames).map(id => ({id, offsets,
+    values: entries.map(entry => entry.targets[id]?.[field] ?? null)}));
+  const ping = seriesByTarget("p95_ms");
+  const isOutlier = entry => entry.advice?.some(code => code !== "stable");
+  ping.push({id: "background_events", offsets, values: entries.map(entry =>
+    isOutlier(entry) ? Math.max(0, ...Object.values(entry.targets).map(ping => ping.p95_ms ?? 0)) : null)});
+  stabilityChart("stability-background-ping", "P95-ping over 24 uur", ping, dates, milliseconds, chartPeak(ping), timeline);
+  const jitter = seriesByTarget("jitter_ms");
+  stabilityChart("stability-background-jitter", "Jitter over 24 uur", jitter, dates, milliseconds, chartPeak(jitter), timeline);
+  stabilityChart("stability-background-loss", "Pakketverlies over 24 uur", seriesByTarget("loss_pct"), dates, percent, 100, timeline);
+  const traffic = [["traffic_down", "rx_bps"], ["traffic_up", "tx_bps"]].map(([id, field]) => ({
+    id, offsets, values: entries.map(entry => entry.traffic?.[field] == null ? null : entry.traffic[field] / 1e6),
+  }));
+  stabilityChart("stability-background-traffic", "Download en upload over 24 uur", traffic, dates, formatRate, chartPeak(traffic), timeline);
+  const sources = {openwrt: "OpenWrt WAN", modem: "Zyxel", host: "Home Assistant"};
+  const events = records.filter(isOutlier).slice(0, 15).map(entry => diagnosticRow([
+    diagnosticTime.format(new Date(entry.started_at)),
+    entry.advice.filter(code => code !== "stable").map(code => t(stabilityAdvice[code] ?? code)).join(" "),
+    entry.traffic ? formatRate(entry.traffic.rx_bps / 1e6) + " / " + formatRate(entry.traffic.tx_bps / 1e6) +
+      " · " + (sources[entry.traffic.kind] ?? entry.traffic.kind) + " · " + diagnosticTime.format(new Date(entry.traffic.updated)) : "–",
+  ]));
+  el("stability-background-events").replaceChildren(...(events.length ? events : [
+    diagnosticRow([t(records.length ? "Geen afwijkingen gemeten." : "Wachten op de eerste achtergrondmeting."), "-", "-"]),
+  ]));
+}
+
+async function loadNetworkDiagnostics() {
+  if (Date.now() - diagnosticsRequestedAt < 30000) return;
+  diagnosticsRequestedAt = Date.now();
+  try {
+    const response = await fetch("./api/network-diagnostics");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    renderBackground(data.background ?? []);
+    const chosen = wifiClients.value;
+    wifiDevices = data.wifi?.devices ?? [];
+    wifiClients.replaceChildren(...wifiDevices.map(device => {
+      const option = document.createElement("option");
+      option.value = device.mac;
+      option.textContent = device.name;
+      option.selected = device.mac === chosen;
+      return option;
+    }));
+    wifiClients.disabled = !wifiDevices.length;
+    el("stability-wifi-status").textContent = t(!data.openwrt_configured ? "Stel OpenWrt in om wifi en mesh te meten."
+      : !wifiDevices.length ? "OpenWrt heeft nog geen wifi- of mesh-apparaten gerapporteerd."
+      : "OpenWrt toont de aansluitingen die de gekoppelde router kan waarnemen.");
+    renderWifiClient();
+  } catch {
+    el("stability-wifi-status").textContent = t("Netwerkmetingen ophalen mislukt.");
+  }
+}
+
 stabilityHistory.addEventListener("change", renderStability);
 const expandedChart = el("stability-chart-dialog");
 let chartTrigger;
 
 function copyExpandedChart() {
-  const source = el(chartTrigger.dataset.expandChart);
+  const id = chartTrigger.dataset.expandChart;
+  const source = el(id);
+  const content = el("stability-chart-content");
+  const model = chartModels.get(id);
   el("stability-chart-title").textContent = chartTrigger.closest("figure").querySelector("figcaption").textContent;
-  el("stability-chart-content").replaceChildren(...Array.from(source.childNodes, node => node.cloneNode(true)));
+  content.replaceChildren(...Array.from(source.childNodes, node => node.cloneNode(true)));
+  if (!model) return;
+  const {available, labels, unit, timeline, width, left, right, top, bottom, samplePosition} = model;
+  const graph = content.querySelector("svg");
+  const legend = content.querySelector(".stability-chart-key");
+  const cursor = svg("line", {y1: top, y2: bottom, stroke: "currentColor", "stroke-dasharray": "3 3", "pointer-events": "none"});
+  graph.append(cursor);
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.setAttribute("aria-label", t("Meetpunt kiezen"));
+  const readout = document.createElement("ul");
+  readout.className = "stability-readout";
+  const hidden = chartVisibility.get(id) ?? new Set();
+  chartVisibility.set(id, hidden);
+  const points = [...new Set(available.flatMap(line => line.values.flatMap((value, index) =>
+    Number.isFinite(value) ? [samplePosition(line, index)] : [])))].sort((a, b) => a - b);
+  slider.max = String(points.length - 1);
+  slider.value = slider.max;
+  const clock = new Intl.DateTimeFormat(locale, {dateStyle: "short", timeStyle: "medium"});
+
+  function showPoint(position) {
+    const screenX = left + position * (right - left);
+    cursor.setAttribute("x1", screenX);
+    cursor.setAttribute("x2", screenX);
+    readout.replaceChildren(...available.filter(line => !hidden.has(line.id)).map(line => {
+      let closest = 0;
+      for (let i = 1; i < line.values.length; i++) {
+        if (Math.abs(samplePosition(line, i) - position) < Math.abs(samplePosition(line, closest) - position)) closest = i;
+      }
+      const elapsed = line.offsets?.[closest] ?? closest * (timeline?.interval ?? 1);
+      const stamp = timeline ? Date.parse(timeline.startedAt) + elapsed * 1000 : NaN;
+      const label = timeline ? (Number.isFinite(stamp) ? clock.format(stamp) + " · " : "") + format.format(elapsed) + " s"
+        : labels[closest];
+      const item = document.createElement("li");
+      item.textContent = stabilityLabel(line.id) + " · " + label + " · " + unit(line.values[closest]);
+      return item;
+    }));
+  }
+
+  legend.replaceChildren(...available.map(line => {
+    const button = document.createElement("button");
+    const group = [...graph.querySelectorAll("[data-stability-series]")].find(node => node.dataset.stabilitySeries === line.id);
+    button.type = "button";
+    button.textContent = stabilityLabel(line.id);
+    button.style.borderColor = stabilityColors[line.id];
+    const refresh = () => {
+      button.setAttribute("aria-pressed", String(!hidden.has(line.id)));
+      group.style.display = hidden.has(line.id) ? "none" : "";
+    };
+    button.addEventListener("click", () => {
+      if (hidden.has(line.id)) hidden.delete(line.id);
+      else hidden.add(line.id);
+      refresh();
+      showPoint(points[+slider.value]);
+    });
+    refresh();
+    return button;
+  }));
+  graph.addEventListener("pointermove", event => {
+    const box = graph.getBoundingClientRect();
+    if (!box.width) return;
+    const position = ((event.clientX - box.left) * width / box.width - left) / (right - left);
+    const nearest = points.reduce((best, value, i) => Math.abs(value - position) < Math.abs(points[best] - position) ? i : best, 0);
+    slider.value = String(nearest);
+    showPoint(points[nearest]);
+  });
+  slider.addEventListener("input", () => showPoint(points[+slider.value]));
+  content.append(slider, readout);
+  showPoint(points[+slider.value]);
 }
 
 for (const button of document.querySelectorAll("[data-expand-chart]")) {
@@ -1580,6 +1828,7 @@ el("stability-nextdns-form").addEventListener("submit", async event => {
 async function loadStability() {
   if (dashboardPage.hidden || stabilityPanel.hidden || document.hidden || stabilityBusy) return;
   stabilityBusy = true;
+  void loadNetworkDiagnostics();
   let refreshCurrent = false;
   try {
     const response = await fetch("./api/network-stability");

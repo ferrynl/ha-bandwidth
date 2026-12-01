@@ -12,17 +12,24 @@ import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from statistics import mean
 from urllib.parse import urlsplit
 
 import nextdns_probe
 
-MODES = {"current": 8, "quick": 15, "extended": 60, "jitter": 120}
-SAMPLE_INTERVALS = {"jitter": 0.25}
+MODES = {"current": 8, "quick": 15, "extended": 60, "jitter": 120, "loaded": 8}
+SAMPLE_INTERVALS = {"jitter": 0.25, "loaded": 0.25}
 HISTORY_LIMIT = 30
 CURRENT_MAX_AGE = 300
+BACKGROUND_INTERVAL = 300
+BACKGROUND_LIMIT = 288
+LOAD_INTERVAL = .25
+LOAD_SECONDS = 8
+LOAD_STREAMS = 2
+DOWNLOAD_BYTES = 32 * 1024 * 1024
+UPLOAD_BYTES = 16 * 1024 * 1024
 INTERNET = {"cloudflare": "1.1.1.1", "quad9": "9.9.9.9"}
 DNS_NAMES = nextdns_probe.DNS_NAMES
 DNS_PROBE = """
@@ -104,6 +111,63 @@ def measure_ping(address, count, interval=1):
         "max_loss_burst": longest_loss(series) if len(samples) == received else None,
         "samples_ms": series,
     }
+
+
+def load_transfer(direction, payload):
+    down = direction == "download"
+    endpoint = "https://speed.cloudflare.com/__down?bytes=" + str(DOWNLOAD_BYTES) if down else "https://speed.cloudflare.com/__up"
+    command = ["curl", "-q", "--proto", "=https", "--silent", "--output", "/dev/null",
+               "--connect-timeout", "3", "--max-time", str(LOAD_SECONDS),
+               "--write-out", "%{http_code} %{time_pretransfer} %{time_starttransfer} %{time_posttransfer} "
+               "%{time_total} %{size_download} %{size_upload}"]
+    command += ["--max-filesize", str(DOWNLOAD_BYTES)] if down else ["--data-binary", "@" + str(payload)]
+    started = time.monotonic()
+    try:
+        result = subprocess.run([*command, endpoint], capture_output=True, text=True, timeout=LOAD_SECONDS + 2)
+        code, ready, first, last_sent, elapsed, received, sent = result.stdout.split()
+        begin = float(first if down else ready)
+        end = float(elapsed) if down else float(last_sent) or float(elapsed)
+        size = int(received if down else sent)
+        if result.returncode not in (0, 28) or (code != "200" and not (not down and result.returncode == 28 and code == "000")):
+            return None
+        if not (0 <= begin < end and size > 0):
+            return None
+        return started + begin, started + end, size
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def load_phase(direction, targets, payload):
+    def timed_ping(target):
+        started = time.monotonic()
+        ping = measure_ping(target["address"], round(LOAD_SECONDS / LOAD_INTERVAL), LOAD_INTERVAL)
+        return started, ping
+
+    with ThreadPoolExecutor(max_workers=LOAD_STREAMS + len(targets)) as pool:
+        transfers = [pool.submit(load_transfer, direction, payload) for _ in range(LOAD_STREAMS)]
+        probes = {target["id"]: pool.submit(timed_ping, target) for target in targets if target["address"]}
+        windows = [window for future in transfers if (window := future.result()) is not None]
+        results = {}
+        for target, future in probes.items():
+            started, ping = future.result()
+            if not ping or not windows:
+                continue
+            samples = [value for index, value in enumerate(ping["samples_ms"]) if any(
+                begin <= started + index * LOAD_INTERVAL <= end for begin, end, _ in windows)]
+            replies = [value for value in samples if value is not None]
+            results[target] = {"samples": len(samples), "replies": len(replies),
+                               "p95_ms": percentile_95(replies) if len(replies) >= 4 else None}
+    duration = max((end for _, end, _ in windows), default=0) - min((begin for begin, _, _ in windows), default=0)
+    total = sum(size for _, _, size in windows)
+    return {"targets": results, "bytes": total, "mbps": round(total * 8 / duration / 1e6, 1) if duration else None}
+
+
+def loaded_latency(targets, directory):
+    with tempfile.TemporaryDirectory(dir=directory) as temp:
+        payload = Path(temp) / "upload"
+        with payload.open("wb") as file:
+            file.truncate(UPLOAD_BYTES)
+        return {direction: load_phase(direction, targets, payload) for direction in ("download", "upload")}
 
 
 def measure_tcp(address):
@@ -216,25 +280,48 @@ def run_measurement(openwrt_url, seconds, profile="", ipv4=None, interval=1):
 class NetworkStability:
     def __init__(self, path):
         self.path = path
+        self.background_path = path.with_name("network-background.json")
         self.lock = threading.Lock()
         self.active = None
         self.error = None
+        self.history = self.read_history(path, HISTORY_LIMIT)
+        self.background = self.read_history(self.background_path, BACKGROUND_LIMIT)
+
+    @staticmethod
+    def read_history(path, limit):
         try:
             history = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(history, list) or not all(isinstance(entry, dict) for entry in history):
                 raise ValueError("Invalid network stability history")
-            self.history = history[:HISTORY_LIMIT]
+            return history[:limit]
         except FileNotFoundError:
-            self.history = []
+            return []
         except (OSError, ValueError):
             logging.warning("Geschiedenis van netwerktesten kon niet worden gelezen")
-            self.history = []
+            return []
+
+    @staticmethod
+    def write_history(path, records):
+        with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+            staging = Path(directory) / path.name
+            staging.write_text(json.dumps(records), encoding="utf-8")
+            staging.replace(path)
+
+    def recent_background(self):
+        cutoff = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+        with self.lock:
+            return [entry for entry in self.background if entry.get("started_at", "") >= cutoff]
+
+    def monitor(self, router_url, traffic):
+        while True:
+            self.start("background", router_url, traffic=traffic)
+            time.sleep(BACKGROUND_INTERVAL)
 
     def snapshot(self):
         with self.lock:
             return {"active": self.active, "history": list(self.history), "error": self.error}
 
-    def start(self, mode, openwrt_url, profile="", ipv4=None):
+    def start(self, mode, openwrt_url, profile="", ipv4=None, *, traffic=None):
         with self.lock:
             if self.active:
                 return False
@@ -247,27 +334,40 @@ class NetworkStability:
                 if age < CURRENT_MAX_AGE:
                     return False
             run = {"mode": mode, "started_at": now()}
-            worker = threading.Thread(target=self._run, args=(run, openwrt_url, profile, ipv4), daemon=True)
+            worker = threading.Thread(target=self._run, args=(run, openwrt_url, profile, ipv4, traffic), daemon=True)
             worker.start()
             self.active = run
-            self.error = None
+            if mode != "background":
+                self.error = None
             return True
 
-    def _run(self, run, openwrt_url, profile, ipv4):
+    def _run(self, run, openwrt_url, profile, ipv4, traffic):
         try:
             mode = run["mode"]
+            if mode == "background":
+                result = run_measurement(openwrt_url, 8)
+                entry = {**run, "targets": {target["id"]: {key: value for key, value in target["ping"].items()
+                                                          if key in ("p95_ms", "loss_pct", "jitter_ms")} for target in result["targets"]
+                                             if target["ping"]}, "advice": result["advice"], "traffic": traffic()}
+                cutoff = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+                with self.lock:
+                    records = [entry, *[item for item in self.background if item.get("started_at", "") >= cutoff]][:BACKGROUND_LIMIT]
+                    self.write_history(self.background_path, records)
+                    self.background = records
+                return
             result = run_measurement(openwrt_url, MODES[mode], profile, ipv4, SAMPLE_INTERVALS.get(mode, 1))
+            if mode == "loaded":
+                result["under_load"] = loaded_latency(result["targets"], self.path.parent)
             entry = {**run, **result, "finished_at": now()}
             with self.lock:
-                self.history = [entry, *self.history[:HISTORY_LIMIT - 1]]
-                with tempfile.TemporaryDirectory(dir=self.path.parent) as directory:
-                    staging = Path(directory) / self.path.name
-                    staging.write_text(json.dumps(self.history), encoding="utf-8")
-                    staging.replace(self.path)
+                records = [entry, *self.history[:HISTORY_LIMIT - 1]]
+                self.write_history(self.path, records)
+                self.history = records
         except Exception:
             logging.exception("Netwerktest of opslag is mislukt")
-            with self.lock:
-                self.error = "failed"
+            if run["mode"] != "background":
+                with self.lock:
+                    self.error = "failed"
         finally:
             with self.lock:
                 self.active = None

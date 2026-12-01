@@ -174,12 +174,21 @@ class OpenWrt:
             for mac, port in bridge_ports.items():
                 if port == name:
                     links[mac] = details
-            stations = [] if mesh else optional("iwinfo", "assoclist", params).get("results", [])
-            macs = [station.get("mac", "") for station in stations if isinstance(station, dict)]
+            stations = optional("iwinfo", "assoclist", params).get("results", [])
+            by_mac = {station["mac"].lower(): station for station in stations if isinstance(station, dict)
+                      and isinstance(station.get("mac"), str) and MAC.fullmatch(station["mac"].lower())}
+            macs = list(by_mac)
             macs.extend(mac for mac, client in hostapd.get("clients", {}).items() if client.get("assoc") is not False)
             for mac in macs:
                 if isinstance(mac, str) and MAC.fullmatch(mac.lower()):
-                    direct[mac.lower()] = details
+                    station = by_mac.get(mac.lower(), {})
+                    tx = station.get("tx")
+                    tx = tx if isinstance(tx, dict) else {}
+                    radio = {key: value for key in ("signal", "noise") if type(value := station.get(key)) is int
+                             and -150 <= value < 0}
+                    radio.update({f"tx_{key}": value for key in ("retries", "failed", "packets")
+                                  if type(value := tx.get(key)) is int and value >= 0})
+                    direct[mac.lower()] = {**details, "wireless": radio} if radio else details
         return {**links, **direct}
 
     def bridge_ports(self):

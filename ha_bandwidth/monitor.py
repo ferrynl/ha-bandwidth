@@ -57,6 +57,7 @@ DNS_STOP = None
 DNS_LOCK = threading.Lock()
 ROUTER_HOSTS = {}
 ROUTER_LINKS = {}
+WIFI_STATUS = {"updated": None, "devices": []}
 # De bestanden van het dashboard staan vast. Ze worden één keer gelezen, zodat een verzoek nooit een pad
 # kiest: de URL is alleen een sleutel in deze tabel.
 STATIC_FILES = {
@@ -499,10 +500,50 @@ def log_health(history, name, error="", success="verbinding en uitlezing werken"
         logging.info("%s: %s", name, success)
 
 
+def wifi_diagnostics(links, hosts, previous, observed):
+    cutoff = observed - timedelta(days=1)
+    retained = {mac: row for mac, row in previous.items() if row["seen"] >= cutoff}
+    aliases = {host["mac"]: host.get("name") for host in hosts.values() if host.get("mac") and host.get("name")}
+    devices = []
+    for mac, link in links.items():
+        if not (link.get("connection", "").startswith("Wifi") or link.get("connection") == "Via mesh"):
+            continue
+        old = retained.get(mac)
+        radio = link.get("wireless", {})
+        changes = [event for event in old["changes"] if datetime.fromisoformat(event["time"]) >= cutoff] if old else []
+        prior_link = (old["port"], old["ssid"]) if old else None
+        current_link = link["port"], link.get("ssid", "")
+        recent = old and (observed - old["seen"]).total_seconds() <= 180
+        if recent and prior_link != current_link:
+            changes.append({"time": observed.isoformat(), "from": old["port"], "to": link["port"]})
+        row = {"mac": mac, "name": aliases.get(mac) or mac, "connection": link["connection"], "port": current_link[0],
+               "ssid": current_link[1], "radio": radio, "changes": changes[-30:]}
+        for key in ("tx_retries", "tx_failed"):
+            before = old["radio"].get(key) if recent and prior_link == current_link else None
+            value = radio.get(key)
+            row[key] = value - before if value is not None and before is not None and value >= before else None
+        retained[mac] = {**row, "seen": observed}
+        devices.append(row)
+    return retained, {"updated": observed.isoformat(), "devices": devices}
+
+
+def background_traffic():
+    snapshot = LIVE.snapshot()
+    updated = snapshot["updated"]
+    if not updated or datetime.now(ZONE) - datetime.fromisoformat(updated) > timedelta(seconds=90):
+        return None
+    for kind in ("openwrt", "modem", "host"):
+        for source in snapshot["sources"]:
+            if source["kind"] == kind:
+                return {"updated": updated, "kind": kind, "rx_bps": source["rx_bps"], "tx_bps": source["tx_bps"]}
+    return None
+
+
 def collect():
-    global STATUS, ROUTER_HOSTS, ROUTER_LINKS
+    global STATUS, ROUTER_HOSTS, ROUTER_LINKS, WIFI_STATUS
     previous, capture, last_day, last_round = {}, None, None, None
     health = {}
+    wifi_previous = {}
     modem_phase = ""
     app_destinations = AppDestinations()
     track_apps = SETTINGS.get("track_app_destinations", True)
@@ -596,6 +637,7 @@ def collect():
                                f"{len(links)} LAN-, wifi- of mesh-aansluitingen gevonden")
             ROUTER_LINKS = links
             now = datetime.now(ZONE)
+            wifi_previous, WIFI_STATUS = wifi_diagnostics(links, ROUTER_HOSTS, wifi_previous, now)
             if last_round is not None and started - last_round > 180:
                 previous = {}
             last_round = started
@@ -869,6 +911,11 @@ class Dashboard(BaseHTTPRequestHandler):
             settings = load_app_settings()
             state = {**STABILITY.snapshot(), "nextdns_profile": settings.get("nextdns_profile", ""),
                      "nextdns_ipv4": settings.get("nextdns_ipv4", {})}
+            self.reply(json.dumps(state).encode(), "application/json")
+            return
+        if url.path == "/api/network-diagnostics":
+            state = {"background": STABILITY.recent_background(), "wifi": WIFI_STATUS,
+                     "openwrt_configured": OPENWRT_ENABLED}
             self.reply(json.dumps(state).encode(), "application/json")
             return
         if url.path == "/api/ipinfo":
@@ -1188,6 +1235,7 @@ if __name__ == "__main__":
     logging.info("HA-Bandwidth %s gestart op poort 63187", version)
     threading.Thread(target=backup_scheduler, daemon=True).start()
     threading.Thread(target=collect, daemon=True).start()
+    threading.Thread(target=STABILITY.monitor, args=(SETTINGS.get("openwrt_url", ""), background_traffic), daemon=True).start()
     if SETTINGS.get("create_ha_dashboard", True):
         threading.Thread(target=provision_dashboard, daemon=True).start()
     if SETTINGS.get("publish_to_ha", True):

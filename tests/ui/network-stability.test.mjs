@@ -10,6 +10,10 @@ test("network stability shows the latest status, graphs and NextDNS results", as
   const current = {
     started_at: new Date().toISOString(), finished_at: new Date().toISOString(),
     sample_interval: 0.25,
+    under_load: {
+      download: {mbps: 45, targets: {router: {p95_ms: 20}}},
+      upload: {mbps: 8, targets: {router: {p95_ms: 32}}},
+    },
     targets: [{id: "router", address: "192.168.1.1", ping},
       {id: "quad9", address: "9.9.9.9", ping: {...ping, loss_pct: 0}, tcp: true}],
     dns: lookup, advice: ["lan_unstable"],
@@ -27,6 +31,12 @@ test("network stability shows the latest status, graphs and NextDNS results", as
   let active = {mode: "quick"};
   const page = await mountPage("en", path => {
     if (path === "./api/network-stability") return {active, history: [current, historical], nextdns_profile: "ab12cd", nextdns_ipv4: ipv4};
+    if (path === "./api/network-diagnostics") return {background: [{started_at: current.started_at,
+      targets: {router: {p95_ms: 30, jitter_ms: 2, loss_pct: 10}}, advice: ["lan_unstable"],
+      traffic: {rx_bps: 2000000, tx_bps: 6000000, kind: "openwrt", updated: current.started_at}}],
+      openwrt_configured: true, wifi: {devices: [{mac: "aa:bb:cc:dd:ee:ff", name: "Phone", connection: "Wifi 5 GHz",
+        port: "wlan0", ssid: "Mesh", radio: {signal: -61, noise: -95}, tx_retries: 9,
+        changes: [{time: current.started_at, from: "wlan1", to: "wlan0"}]}]}};
     if (path === "./api/settings/nextdns") return {nextdns_profile: "012abc", nextdns_ipv4: ipv4};
   });
   const {window, get, posts} = page;
@@ -39,6 +49,11 @@ test("network stability shows the latest status, graphs and NextDNS results", as
   await wait();
   assert.equal(get("stability-animation").hidden, true);
   assert.equal(get("stability-start").disabled, false);
+  assert.match(get("stability-load-rows").textContent, /20 ms \(\+12 ms\)/);
+  assert.match(get("stability-background-ping").textContent, /Anomaly/);
+  assert.match(get("stability-background-events").textContent, /6 Mbit\/s/);
+  assert.match(get("stability-wifi-info").textContent, /-61 dBm/);
+  assert.match(get("stability-wifi-changes").textContent, /wlan1 → wlan0/);
   assert.match(get("stability-overview").textContent, /Local networkNeeds attention/);
   assert.match(get("stability-advice").textContent, /switch port/);
   assert.equal(get("stability-latency-chart").querySelectorAll("circle").length, 8);
@@ -53,6 +68,16 @@ test("network stability shows the latest status, graphs and NextDNS results", as
     get(id).querySelector("svg").dispatchEvent(new window.MouseEvent("click", {bubbles: true}));
     assert.equal(get("stability-chart-dialog").open, true);
     assert.match(get("stability-chart-content").textContent, /NextDNS DoH/);
+    if (id === "stability-latency-chart") {
+      const line = [...get("stability-chart-content").querySelectorAll("button")]
+        .find(button => button.textContent === "NextDNS DoH");
+      assert.equal(line.getAttribute("aria-pressed"), "true");
+      assert.match(get("stability-chart-content").querySelector(".stability-readout").textContent, /NextDNS DoH.*27 ms/);
+      line.click();
+      assert.equal(line.getAttribute("aria-pressed"), "false");
+      assert.equal(get("stability-chart-content").querySelector('[data-stability-series="doh"]').style.display, "none");
+      assert.doesNotMatch(get("stability-chart-content").querySelector(".stability-readout").textContent, /NextDNS DoH/);
+    }
     get("stability-chart-close").click();
     assert.equal(get("stability-chart-dialog").open, false);
   }
