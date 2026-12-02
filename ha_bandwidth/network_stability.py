@@ -170,12 +170,17 @@ def loaded_latency(targets, directory):
         return {direction: load_phase(direction, targets, payload) for direction in ("download", "upload")}
 
 
-def measure_tcp(address):
+def measure_tcp_ms(address):
+    started = time.monotonic()
     try:
         with socket.create_connection((address, 443), timeout=2):
-            return True
+            return round((time.monotonic() - started) * 1000, 2)
     except OSError:
-        return False
+        return None
+
+
+def measure_tcp(address):
+    return measure_tcp_ms(address) is not None
 
 
 def probe_dns(name):
@@ -190,14 +195,17 @@ def probe_dns(name):
 def health_connectivity(openwrt_url, pool):
     address = router_target(openwrt_url)
     router = pool.submit(measure_ping, address, 1) if address else None
-    internet = [pool.submit(measure_tcp, address) for address in INTERNET.values()]
+    internet = {name: pool.submit(measure_tcp_ms, address) for name, address in INTERNET.items()}
     dns = pool.submit(probe_dns, DNS_NAMES[0])
     ping = router.result() if router else None
     dns_ms = dns.result()
-    internet_ok = any([probe.result() for probe in internet])
+    times = {name: probe.result() for name, probe in internet.items()}
+    fastest = min((name for name, value in times.items() if value is not None),
+                  key=times.__getitem__, default=None)
     return {"router_ping": None if ping is None else ping["received"] > 0,
             "router_ping_ms": None if ping is None else ping["avg_ms"],
-            "internet_tcp": internet_ok, "dns": dns_ms is not None, "dns_ms": dns_ms}
+            "internet_tcp": fastest is not None, "internet_tcp_ms": times.get(fastest),
+            "internet_target": fastest, "dns": dns_ms is not None, "dns_ms": dns_ms}
 
 
 def measure_dns(count):

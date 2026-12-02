@@ -1366,7 +1366,7 @@ const stabilityNames = {router: t("Router of gateway"), cloudflare: "Cloudflare"
 const stabilityColors = {
   cpu_pct: "#76bbff", memory_pct: "#65e1ad", conntrack_pct: "#f4be68",
   storage_available_bytes: "#65e1ad", storage_used_bytes: "#f4be68", database_bytes: "#76bbff",
-  memory_available: "#65e1ad", router_ping_ms: "#76bbff", dns_ms: "#ce9bff",
+  memory_available: "#65e1ad", router_ping_ms: "#76bbff", dns_ms: "#ce9bff", internet_tcp_ms: "#f4be68",
   insert_failed: "#ff906b", drop: "#76bbff", early_drop: "#f4be68", netlink_drops: "#ce9bff",
   wifi_clients: "#76bbff", wifi_weak: "#ff906b", load_one: "#ce9bff",
   router: "#65e1ad", cloudflare: "#76bbff", quad9: "#f4be68",
@@ -1382,7 +1382,7 @@ const dnsChartNames = {doh: "DoH", dot: "DoT", ipv4_primary: "IPv4 1", ipv4_seco
   ipv6_primary: "IPv6 1", ipv6_secondary: "IPv6 2"};
 const diagnosticNames = {cpu_pct: "CPU", memory_pct: "Geheugen", conntrack_pct: "Conntrack",
   storage_available_bytes: "Beschikbaar", storage_used_bytes: "In gebruik", database_bytes: "Databasegrootte",
-  memory_available: "Beschikbaar geheugen", router_ping_ms: "Router", dns_ms: "Systeem-DNS",
+  memory_available: "Beschikbaar geheugen", router_ping_ms: "Routerping", dns_ms: "Systeem-DNS", internet_tcp_ms: "Internet (TCP 443)",
   insert_failed: "Mislukte toevoegingen", drop: "Drops", early_drop: "Vroegtijdige drops", netlink_drops: "Netfilter-netlinkdrops",
   wifi_clients: "Wifi en mesh", wifi_weak: "Zwak signaal", load_one: "Systeembelasting", background_events: "Afwijking", traffic_down: "Download", traffic_up: "Upload"};
 const stabilityLabel = id => stabilityNames[id] ?? (diagnosticNames[id] ? t(diagnosticNames[id]) : "NextDNS " + dnsChartNames[id]);
@@ -1977,9 +1977,9 @@ const healthMetrics = [
 ];
 let healthRequest = 0;
 const connectivityChecks = [
-  ["router_ping", "Routerping", "Router reageert niet op ping"],
-  ["internet_tcp", "Internet (TCP 443)", "Internetdoelen niet bereikbaar via TCP 443"],
-  ["dns", "Systeem-DNS", "Systeem-DNS geeft geen antwoord"],
+  ["router_ping", "Routerping", "Router reageert niet op ping", "router_ping_ms"],
+  ["internet_tcp", "Internet (TCP 443)", "Internetdoelen niet bereikbaar via TCP 443", "internet_tcp_ms"],
+  ["dns", "Systeem-DNS", "Systeem-DNS geeft geen antwoord", "dns_ms"],
 ];
 const routerLogLabels = {
   memory: "Geheugentekort (OOM)", nlbwmon: "nlbwmon-fout", conntrack: "Conntrack-fout",
@@ -2024,10 +2024,14 @@ function renderRouterHealth(samples) {
       return [label, Number.isFinite(value) ? percent(value) : unknown, severity,
         [detail, severity ? t(advice) : ""].filter(Boolean).join(" · ")];
     }),
-    ...connectivityChecks.map(([field, label, warning]) => {
-      const value = latest.connectivity?.[field];
-      return [label, state(value, "Reageert", "Mislukt"), value === false ? "warning" : "",
-        value === false ? warning : ""];
+    ...connectivityChecks.map(([field, label, warning, timing]) => {
+      const status = latest.connectivity?.[field];
+      const time = latest.connectivity?.[timing];
+      const targets = {cloudflare: "Cloudflare", quad9: "Quad9"};
+      const detail = field === "internet_tcp" && Number.isFinite(time)
+        ? targets[latest.connectivity?.internet_target] ?? "" : "";
+      const value = status === false ? t("Mislukt") : Number.isFinite(time) ? milliseconds(time) : unknown;
+      return [label, value, status === false ? "warning" : "", status === false ? warning : detail];
     }),
     ["Wifi- en mesh-apparaten", count(latest.wifi_clients), latest.wifi_weak ? "warning" : "",
       Number.isFinite(latest.wifi_weak) ? count(latest.wifi_weak) + " / " + count(latest.wifi_signal_count) + " " + t("met signaal van −75 dBm of zwakker") : ""],
@@ -2099,6 +2103,7 @@ function renderRouterHealth(samples) {
     memory_available: row => row.memory?.available,
     router_ping_ms: row => row.connectivity?.router_ping_ms,
     dns_ms: row => row.connectivity?.dns_ms,
+    internet_tcp_ms: row => row.connectivity?.internet_tcp_ms,
     insert_failed: row => row.conntrack_changes?.insert_failed,
     drop: row => row.conntrack_changes?.drop,
     early_drop: row => row.conntrack_changes?.early_drop,
@@ -2109,7 +2114,7 @@ function renderRouterHealth(samples) {
     ["resources", "CPU, geheugen en conntrack", ["cpu_pct", "memory_pct", "conntrack_pct"], percent, 100],
     ["wifi", "Wifi- en mesh-apparaten", ["wifi_clients", "wifi_weak"], count],
     ["memory", "Beschikbaar geheugen", ["memory_available"], mib],
-    ["latency", "Vertraging router en DNS", ["router_ping_ms", "dns_ms"], milliseconds],
+    ["latency", "Vertraging router, internet en DNS", ["router_ping_ms", "internet_tcp_ms", "dns_ms"], milliseconds],
     ["conntrack", "Conntrack- en netlinkdrops per meting", ["insert_failed", "drop", "early_drop", "netlink_drops"], count],
     ["load", "Systeembelasting (1 minuut)", ["load_one"], count],
     ["storage", "Vrije en gebruikte routeropslag (/)", ["storage_available_bytes", "storage_used_bytes"], mib],
