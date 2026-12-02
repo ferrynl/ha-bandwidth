@@ -7,10 +7,18 @@ const path = require('node:path');
  const root=path.resolve(__dirname,'../../ha_bandwidth');
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url,'http://localhost').pathname.split('/').pop();
+  if(name === 'traffic'){
+   res.setHeader('Content-Type','application/json');
+   res.end(JSON.stringify({start:'2026-12-02',end:'2026-12-02',rows:[],status:{},
+    buckets:[{bucket:'2026-12-02T07',rx:8000,tx:1000},{bucket:'2026-12-02T08',rx:4000,tx:3000}],
+   }));
+   return;
+  }
   if(name === 'router-health'){
    res.setHeader('Content-Type','application/json');
    res.end(JSON.stringify({configured:true,samples:[{
-    timestamp:Math.floor(Date.now()/1000),reachable:true,cpu_pct:96,memory_pct:78,conntrack_pct:30,load:[1],
+    timestamp:Math.floor(Date.now()/1000),reachable:true,cpu_pct:96,memory_pct:78,conntrack_pct:30,load:[1],storage_available_bytes:77528*1024,storage_used_bytes:372*1024,
+    storage_total_bytes:82000*1024,database_bytes:18220,
    }]}));
    return;
   }
@@ -28,6 +36,19 @@ const path = require('node:path');
    await page.goto('http://127.0.0.1:'+server.address().port+'/ingress/dashboard.html');
    await page.locator('.app-shell').waitFor();
    assert(await page.evaluate(()=>Array.from(document.styleSheets).some(s=>s.href?.endsWith('/tabler.css') && s.cssRules.length>100)));
+   await page.locator('#download-sparkline svg').waitFor();
+   assert.match(await page.locator('#traffic-mix-rx').textContent(),/75%/);
+   assert.equal(await page.locator('body').getAttribute('data-theme'),'dark');
+   if (width>=1000) {
+    const top = await page.locator('main>header').boundingBox();
+    const nav = await page.locator('#dashboard-nav').boundingBox();
+    const content = await page.locator('#dashboard-page').boundingBox();
+    assert(top.y + top.height <= nav.y && nav.y + nav.height <= content.y);
+    const total = await page.locator('.traffic-total').boundingBox();
+    const download = await page.locator('#download').locator('..').boundingBox();
+    assert.equal(total.y, download.y);
+    assert(total.width > download.width * 2);
+   }
    if(width<1000) await page.locator('.mobile-navigation button').last().click();
    const nav = page.locator('.source-navigation button');
    assert.equal(await nav.count(),9);
@@ -37,7 +58,8 @@ const path = require('node:path');
     assert(box.height >= 44 && box.x >= 0 && box.x+box.width <= width+1);
    }
    await page.locator('.source-navigation [data-kind="health"]').click();
-   await page.locator('#health-resources svg').waitFor();
+   await page.locator('#health-storage svg').waitFor();
+   await page.locator('#health-database svg').waitFor();
    assert.match(await page.locator('#health-overview .health-danger').textContent(),/96%/);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth));
    await page.locator('[data-expand-chart="health-resources"]').click();
@@ -48,7 +70,7 @@ const path = require('node:path');
    assert(await page.locator('#dashboard-link').isVisible());
    await page.locator('#settings-link').click();
    assert(await page.locator('#settings-page').isVisible());
-   await page.locator('.shell-toolbar select').selectOption('light');
+   await page.locator('.shell-toolbar .theme-select').selectOption('light');
    assert.equal(await page.locator('body').getAttribute('data-theme'),'light');
    if(width<1000) await page.locator('[data-mobile-kind="host"]').click();
    else await page.locator('#dashboard-link').click();

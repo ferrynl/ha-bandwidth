@@ -1145,6 +1145,23 @@ async function loadBudget() {
   }
 }
 
+function trafficSparkline(id, buckets, field, color, label) {
+  const values = buckets.map(row => row[field]);
+  const peak = Math.max(0, ...values);
+  const target = el(id);
+  target.replaceChildren();
+  if (values.length < 2 || !peak) return;
+  const graph = svg("svg", {viewBox: "0 0 240 60", preserveAspectRatio: "none", role: "img", "aria-label": t(label)});
+  const line = values.map((value, index) => {
+    const x = index * 240 / (values.length - 1);
+    const y = 57 - value * 50 / peak;
+    return x.toFixed(2) + " " + y.toFixed(2);
+  }).join(" L");
+  graph.append(svg("path", {d: "M" + line + " L240 60 H0 Z", fill: color, opacity: ".14"}));
+  graph.append(svg("path", {d: "M" + line, fill: "none", stroke: color, "stroke-width": 2, "vector-effect": "non-scaling-stroke"}));
+  target.append(graph);
+}
+
 function show(data) {
   const status = data.status;
   el("status").textContent = status.updated
@@ -1178,6 +1195,15 @@ function show(data) {
   el("download").textContent = hasData ? bytes(rx) : "—";
   el("upload").textContent = hasData ? bytes(tx) : "—";
   el("total").textContent = hasData ? bytes(rx + tx) : "—";
+  if (document.querySelector("main.app-shell")) {
+    const downloadShare = rx + tx > 0 ? rx * 100 / (rx + tx) : 0;
+    el("traffic-mix").hidden = rx + tx <= 0;
+    el("traffic-mix-download").style.width = downloadShare + "%";
+    el("traffic-mix-rx").textContent = t("Download") + " " + format.format(downloadShare) + "%";
+    el("traffic-mix-tx").textContent = t("Upload") + " " + format.format(100 - downloadShare) + "%";
+    trafficSparkline("download-sparkline", data.buckets, "rx", "var(--rx)", "Download");
+    trafficSparkline("upload-sparkline", data.buckets, "tx", "var(--tx)", "Upload");
+  }
   const previous = comparing || !hasData ? null : data.previous;
   showDelta("download-delta", rx, previous?.rx, previous);
   showDelta("upload-delta", tx, previous?.tx, previous);
@@ -2091,6 +2117,8 @@ healthHours.addEventListener("change", loadRouterHealth);
 
 async function load() {
   const id = ++request;
+  const activeSource = document.querySelector('[data-kind="' + kind + '"]');
+  el("overview-title").textContent = kind === "host" ? t("Dashboard") : activeSource?.textContent.trim() || t("Dashboard");
   const backup = kind === "backup";
   el("backup-panel").hidden = !backup;
   const live = kind === "live";
@@ -2651,20 +2679,16 @@ if (!embeddedCard && !shared && document.defaultView) {
   }[language];
   const toolbar = document.createElement("div");
   toolbar.className = "shell-toolbar";
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.textContent = labels[0];
-  toggle.setAttribute("aria-expanded","true");
-  toggle.setAttribute("aria-controls","dashboard-nav");
   const theme = document.createElement("select");
+  theme.className = "theme-select";
   theme.setAttribute("aria-label",labels[2]);
   ["auto","light","dark"].forEach((value,i)=>{
     const option = document.createElement("option");
     option.value=value; option.textContent=labels[[5,3,4][i]]; theme.append(option);
   });
   const storage = document.defaultView;
-  try { theme.value=storage.localStorage.getItem("ha-bandwidth.theme") || "auto"; } catch {}
-  if (!theme.value) theme.value="auto";
+  try { theme.value=storage.localStorage.getItem("ha-bandwidth.theme") || "dark"; } catch {}
+  if (!theme.value) theme.value="dark";
   function applyTheme(){
     document.body.dataset.theme=theme.value;
     document.documentElement.setAttribute("data-bs-theme",theme.value==="auto"?(storage.matchMedia?.("(prefers-color-scheme: dark)").matches?"dark":"light"):theme.value);
@@ -2673,16 +2697,14 @@ if (!embeddedCard && !shared && document.defaultView) {
   theme.addEventListener("change",applyTheme);
   applyTheme();
   storage.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change",applyTheme);
-  toolbar.append(toggle,theme);
-  root.querySelector("header").append(toolbar);
+  const header = root.querySelector("header");
+  const brand = header.querySelector("h1");
+  toolbar.append(theme, header.querySelector(".language-bar"));
+  header.append(toolbar);
+  el("overview-title").after(el("status"));
   root.classList.add("app-shell");
-  for(const button of [toggle,...nav.querySelectorAll("button"),...sources.querySelectorAll("button")]) button.classList.add("btn");
   sources.classList.add("source-navigation");
   nav.insertBefore(sources,settingsLink);
-  toggle.addEventListener("click",()=>{
-    const collapsed=root.classList.toggle("nav-collapsed");
-    toggle.setAttribute("aria-expanded",String(!collapsed));
-  });
   const mobile = document.createElement("nav");
   mobile.className="mobile-navigation";
   mobile.setAttribute("aria-label",labels[0]);
@@ -2725,7 +2747,7 @@ if (!embeddedCard && !shared && document.defaultView) {
       svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
       svg.classList.add("nav-icon");button.prepend(svg);
     };
-    add(dashboardLink,"dashboard");add(settingsLink,"settings");add(toggle,"menu-2");add(more,"dots");
+    add(brand,"activity");add(dashboardLink,"dashboard");add(settingsLink,"settings");add(more,"dots");
     for(const button of sources.querySelectorAll("[data-kind]"))add(button,iconNames[button.dataset.kind]);
     for(const button of mobile.querySelectorAll("[data-mobile-kind]"))add(button,iconNames[button.dataset.mobileKind]);
   }).catch(()=>{ /* Text navigation remains available. */ });

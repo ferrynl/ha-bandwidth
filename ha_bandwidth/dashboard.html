@@ -197,6 +197,9 @@
     <div id="live-alerts">Nog geen afwijkingen vastgesteld.</div>
   </section>
   <div id="measurement-panel">
+  <div class="overview-heading">
+    <h2 id="overview-title">Dashboard</h2>
+  </div>
   <p id="explanation"></p>
   <div id="warnings" hidden></div>
   <section class="card budget" id="budget" hidden aria-labelledby="budget-title">
@@ -229,9 +232,15 @@
     </div>
   </div>
   <div class="totals" id="totals">
-    <section class="card"><h2>Download</h2><strong id="download">—</strong><small class="delta" id="download-delta"></small></section>
-    <section class="card"><h2>Upload</h2><strong id="upload">—</strong><small class="delta" id="upload-delta"></small></section>
-    <section class="card"><h2>Totaal</h2><strong id="total">—</strong><small class="delta" id="total-delta"></small></section>
+    <section class="card traffic-total">
+      <h2>Totaal</h2><strong id="total">—</strong><small class="delta" id="total-delta"></small>
+      <div id="traffic-mix" hidden>
+        <div class="traffic-mix-bar" aria-hidden="true"><span id="traffic-mix-download"></span></div>
+        <div class="traffic-mix-labels"><span id="traffic-mix-rx"></span><span id="traffic-mix-tx"></span></div>
+      </div>
+    </section>
+    <section class="card"><h2>Download</h2><strong id="download">—</strong><small class="delta" id="download-delta"></small><div class="traffic-sparkline" id="download-sparkline"></div></section>
+    <section class="card"><h2>Upload</h2><strong id="upload">—</strong><small class="delta" id="upload-delta"></small><div class="traffic-sparkline" id="upload-sparkline"></div></section>
   </div>
   <section class="card history">
     <div class="section-head">
