@@ -1,3 +1,8 @@
+## 0.24.1
+
+- Lijn het dashboard links uit en verbeter de leesbaarheid van routergrafieken.
+- Toon gedeelde netwerkcontainers zoals HA-Bandwidth in de zoeklijst onder Apps.
+
 ## 0.24.0
 
 - Vernieuwd Tabler-dashboard met horizontale navigatie en verkeerskaarten.

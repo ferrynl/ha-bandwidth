@@ -286,7 +286,7 @@ body:has(.app-shell)[data-theme=dark]{
   }
 }
 body:not([data-dashboard-card]) main.app-shell{
-  --page-gutter:clamp(16px,5.25vw,90px);
+  --page-gutter:clamp(14px,2.4vw,36px);
   display:block;padding:0 0 24px;
 }
 .app-shell>header{
@@ -297,7 +297,7 @@ body:not([data-dashboard-card]) main.app-shell{
 .app-shell>header h1 .nav-icon{box-sizing:content-box;padding:.38rem;background:#206bc4;color:#fff;border-radius:8px;margin:0}
 .app-shell .shell-toolbar{margin:0;gap:10px}
 .app-shell .language-bar{float:none;margin:0}
-.app-shell :is(#dashboard-page,#settings-page,footer){max-width:1760px;margin-inline:auto;padding-inline:var(--page-gutter)}
+.app-shell :is(#dashboard-page,#settings-page,footer){width:100%;max-width:none;margin-inline:0;padding-inline:var(--page-gutter)}
 .app-shell :is(#dashboard-page,#settings-page){padding-top:24px}
 .app-shell .overview-heading{margin-bottom:6px;display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap}
 .overview-heading h2{margin:0;font-size:1.55rem;font-weight:650;letter-spacing:-.02em}
@@ -345,3 +345,25 @@ body[data-dashboard-card] .overview-heading{display:none}
 .app-shell #measurement-panel .controls label{margin-inline-start:auto}
 .app-shell #legend .rx,.app-shell #chart .rx{color:var(--rx)}
 .app-shell #legend .tx,.app-shell #chart .tx{color:var(--tx)}
+
+/* Each health surface aligns with the navigation, including in HA ingress. */
+.app-shell #health-panel{
+  display:block;width:100%;max-width:none;margin-inline:0;padding:0;
+  background:transparent;border:0;box-shadow:none;
+}
+#health-title{font-size:clamp(1.35rem,2vw,1.8rem);letter-spacing:-.02em}
+#health-overview{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
+#health-overview article,#health-panel figure,.app-shell .totals .card{
+  background:linear-gradient(155deg,color-mix(in srgb,var(--panel),var(--rx) 8%),var(--panel) 64%);
+  box-shadow:0 6px 16px #0002,inset 0 1px 0 #ffffff12;
+}
+#health-overview article,#health-panel figure{padding:clamp(12px,1.4vw,20px)}
+#health-overview strong{font-size:clamp(1.25rem,2vw,1.75rem);line-height:1.2}
+#health-overview article>small{color:var(--muted)}
+#health-panel .stability-charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr))}
+#health-panel figcaption{font-size:1rem}
+#health-panel [data-expand-chart]{position:static;margin-top:.4rem;min-height:32px}
+#health-panel figcaption{padding-inline-end:0}
+#health-panel figure>div{min-width:0}
+.health-chart-line{filter:drop-shadow(0 2px 2px #0007)}
+.health-chart-area{opacity:.12;pointer-events:none}
