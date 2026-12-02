@@ -1,3 +1,8 @@
+## 0.27.0
+
+- Voeg op Gezondheid een keuze tussen OpenWrt en Modem toe.
+- Toon WAN-tellers en snelheid per modeminterface en beschikbare Zyxel-radiometingen.
+
 ## 0.26.1
 
 - Herstel de Dashboard-navigatie en verwijder de dubbele knop Server.
