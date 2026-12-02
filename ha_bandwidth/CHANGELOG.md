@@ -1,3 +1,9 @@
+## 0.25.0
+
+- Voeg een storingstijdlijn met routermeldingen en mogelijke loggaten toe.
+- Toon wifi per radio en mesh-interface, beschikbaar geheugen, conntrack-fouten en netfilter-netlinkdrops.
+- Bewaar bereikbaarheid en vertraging van router, internet en systeem-DNS bij de routermetingen.
+
 ## 0.24.1
 
 - Lijn het dashboard links uit en verbeter de leesbaarheid van routergrafieken.

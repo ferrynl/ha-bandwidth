@@ -55,8 +55,16 @@ Open **OpenWrt-gezondheid** in het dashboard. Op mobiel staat het tabblad onder 
 De app meet ongeveer elke minuut en bewaart de metingen maximaal 90 dagen. De grafieken tonen
 6 uur, 24 uur of 7 dagen. Vergelijk CPU, geheugen en conntrack met het aantal zichtbare wifi- en
 mesh-apparaten rond een waarschuwing, herstart of meetgat. Bij een onbeantwoorde uitlezing
-blijft er een gat in de grafiek. De OpenWrt-logsamenvatting telt herkenbare nlbwmon-meldingen
-in de laatste 50 regels en bewaart geen ruwe logregels.
+blijft er een gat in de grafiek. De **storingstijdlijn** herkent meldingen van onder meer wifi,
+mesh, WAN, kernel, conntrack en nlbwmon. De app leest per meetronde maximaal 50 regels,
+ontdubbelt overlappende regels en bewaart tijdstip van uitlezen, categorie en aantal.
+Bij een vol venster zonder overlap toont de app een mogelijk loggat.
+
+De pagina toont wifi-clients per bekende radio en mesh-interface, plus zwak signaal,
+hertransmissies, zendfouten en wissels waar de driver die laat zien. Vanuit Home Assistant
+worden ook routerping, TCP 443 naar externe doelen en een systeem-DNS-opvraging gemeten.
+Netfilter-netlinkdrops zijn deltas van sockets die in twee opeenvolgende metingen aanwezig
+zijn. Dat is een meting voor netfilter en geen afzonderlijke teller voor nlbwmon.
 
 **Routeropslag** toont de vrije en gebruikte ruimte op het rootbestandssysteem (`/`).
 Onder de grafiek staat de verandering binnen de geselecteerde periode en vanaf één uur
@@ -66,7 +74,8 @@ apart. De map kan op sommige routers op een afzonderlijk bestandssysteem staan.
 De app gebruikt de bestaande OpenWrt-verbinding. Een beperkt routeraccount heeft aanvullend
 leesrechten nodig voor `system.info`, `system.board`, `service.list` voor nlbwmon en
 `file.read` voor `/proc/stat`, `/proc/sys/net/netfilter/nf_conntrack_count` en
-`/proc/sys/net/netfilter/nf_conntrack_max`. Databasegrootte vereist `file.list` voor
+`/proc/sys/net/netfilter/nf_conntrack_max`. Conntrack-fouten en netlinkdrops gebruiken,
+waar aanwezig, `file.read` voor `/proc/net/stat/nf_conntrack` en `/proc/net/netlink`. Databasegrootte vereist `file.list` voor
 `/etc/nlbwmon-data` of `/var/lib/nlbwmon`. De logcontrole gebruikt uitsluitend
 `file.exec` met `/sbin/logread -l 50`. Onder **Uitleesproblemen en ontbrekende gegevens**
 zie je welke controles het routeraccount niet kan uitvoeren. De uitlezing voert geen wijzigingen

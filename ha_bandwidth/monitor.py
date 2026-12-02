@@ -523,7 +523,9 @@ def wifi_diagnostics(links, hosts, previous, observed):
         if recent and prior_link != current_link:
             changes.append({"time": observed.isoformat(), "from": old["port"], "to": link["port"]})
         row = {"mac": mac, "name": aliases.get(mac) or mac, "connection": link["connection"], "port": current_link[0],
-               "ssid": current_link[1], "radio": radio, "changes": changes[-30:]}
+               "ssid": current_link[1], "radio": radio, "changes": changes[-30:],
+               "radio_name": link.get("radio_name"), "band": link.get("band"),
+               "moved": bool(recent and prior_link != current_link)}
         for key in ("tx_retries", "tx_failed"):
             before = old["radio"].get(key) if recent and prior_link == current_link else None
             value = radio.get(key)

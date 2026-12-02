@@ -178,17 +178,36 @@ def measure_tcp(address):
         return False
 
 
+def probe_dns(name):
+    try:
+        result = subprocess.run([sys.executable, "-c", DNS_PROBE, name],
+                                capture_output=True, text=True, timeout=3, check=True)
+        return float(result.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def health_connectivity(openwrt_url, pool):
+    address = router_target(openwrt_url)
+    router = pool.submit(measure_ping, address, 1) if address else None
+    internet = [pool.submit(measure_tcp, address) for address in INTERNET.values()]
+    dns = pool.submit(probe_dns, DNS_NAMES[0])
+    ping = router.result() if router else None
+    dns_ms = dns.result()
+    internet_ok = any([probe.result() for probe in internet])
+    return {"router_ping": None if ping is None else ping["received"] > 0,
+            "router_ping_ms": None if ping is None else ping["avg_ms"],
+            "internet_tcp": internet_ok, "dns": dns_ms is not None, "dns_ms": dns_ms}
+
+
 def measure_dns(count):
     samples = []
     # A subprocess gives the system resolver a hard deadline even if its own retries take longer.
     for index in range(3):
         for name in DNS_NAMES:
-            try:
-                result = subprocess.run([sys.executable, "-c", DNS_PROBE, name],
-                                        capture_output=True, text=True, timeout=3, check=True)
-                samples.append(float(result.stdout))
-            except (OSError, ValueError, subprocess.SubprocessError):
-                continue
+            sample = probe_dns(name)
+            if sample is not None:
+                samples.append(sample)
         if index < 2:
             time.sleep(count // 3)
     return {"sent": 3 * len(DNS_NAMES), "received": len(samples),

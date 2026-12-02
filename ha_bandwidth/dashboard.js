@@ -1366,6 +1366,8 @@ const stabilityNames = {router: t("Router of gateway"), cloudflare: "Cloudflare"
 const stabilityColors = {
   cpu_pct: "#76bbff", memory_pct: "#65e1ad", conntrack_pct: "#f4be68",
   storage_available_bytes: "#65e1ad", storage_used_bytes: "#f4be68", database_bytes: "#76bbff",
+  memory_available: "#65e1ad", router_ping_ms: "#76bbff", dns_ms: "#ce9bff",
+  insert_failed: "#ff906b", drop: "#76bbff", early_drop: "#f4be68", netlink_drops: "#ce9bff",
   wifi_clients: "#76bbff", wifi_weak: "#ff906b", load_one: "#ce9bff",
   router: "#65e1ad", cloudflare: "#76bbff", quad9: "#f4be68",
   doh: "#ce9bff", dot: "#ff96c1", ipv4_primary: "#ff8e76", ipv4_secondary: "#9ad8ef",
@@ -1380,6 +1382,8 @@ const dnsChartNames = {doh: "DoH", dot: "DoT", ipv4_primary: "IPv4 1", ipv4_seco
   ipv6_primary: "IPv6 1", ipv6_secondary: "IPv6 2"};
 const diagnosticNames = {cpu_pct: "CPU", memory_pct: "Geheugen", conntrack_pct: "Conntrack",
   storage_available_bytes: "Beschikbaar", storage_used_bytes: "In gebruik", database_bytes: "Databasegrootte",
+  memory_available: "Beschikbaar geheugen", router_ping_ms: "Router", dns_ms: "Systeem-DNS",
+  insert_failed: "Mislukte toevoegingen", drop: "Drops", early_drop: "Vroegtijdige drops", netlink_drops: "Netfilter-netlinkdrops",
   wifi_clients: "Wifi en mesh", wifi_weak: "Zwak signaal", load_one: "Systeembelasting", background_events: "Afwijking", traffic_down: "Download", traffic_up: "Upload"};
 const stabilityLabel = id => stabilityNames[id] ?? (diagnosticNames[id] ? t(diagnosticNames[id]) : "NextDNS " + dnsChartNames[id]);
 const chartModels = new Map();
@@ -1972,11 +1976,25 @@ const healthMetrics = [
   ["storage_pct", "Routeropslag", 80, 90, "Controleer de vrije ruimte op de router."],
 ];
 let healthRequest = 0;
+const connectivityChecks = [
+  ["router_ping", "Routerping", "Router reageert niet op ping"],
+  ["internet_tcp", "Internet (TCP 443)", "Internetdoelen niet bereikbaar via TCP 443"],
+  ["dns", "Systeem-DNS", "Systeem-DNS geeft geen antwoord"],
+];
+const routerLogLabels = {
+  memory: "Geheugentekort (OOM)", nlbwmon: "nlbwmon-fout", conntrack: "Conntrack-fout",
+  netlink: "Netlink-bufferwaarschuwing", wifi: "Wifi-melding", mesh: "Mesh-verbinding verbroken",
+  wan: "WAN-melding", kernel: "Kernelwaarschuwing",
+};
 
 function healthAlerts(row) {
   const alerts = new Map();
   if (row.reachable === false) alerts.set("OpenWrt-uitlezing mislukt", "danger");
+  if (row.netlink_drops > 0) alerts.set("Netfilter-netlinkdrops gemeten", "warning");
   if (row.nlbwmon_running === false) alerts.set("nlbwmon draait niet", "danger");
+  for (const [field, , warning] of connectivityChecks) {
+    if (row.connectivity?.[field] === false) alerts.set(warning, "warning");
+  }
   for (const [field, label, warn, critical] of healthMetrics) {
     if (Number.isFinite(row[field]) && row[field] >= warn) {
       alerts.set(label + " · hoge belasting", row[field] >= critical ? "danger" : "warning");
@@ -2001,9 +2019,15 @@ function renderRouterHealth(samples) {
       const value = latest[field];
       const severity = value >= critical ? "danger" : value >= warn ? "warning" : "";
       const detail = field === "conntrack_pct" && Number.isFinite(latest.conntrack_count)
-        ? count(latest.conntrack_count) + " / " + count(latest.conntrack_max) : field === "storage_pct" ? storageDetail : "";
+        ? count(latest.conntrack_count) + " / " + count(latest.conntrack_max) : field === "storage_pct" ? storageDetail : field === "memory_pct" && Number.isFinite(latest.memory?.available)
+          ? mib(latest.memory.available) + " " + t("beschikbaar") : "";
       return [label, Number.isFinite(value) ? percent(value) : unknown, severity,
         [detail, severity ? t(advice) : ""].filter(Boolean).join(" · ")];
+    }),
+    ...connectivityChecks.map(([field, label, warning]) => {
+      const value = latest.connectivity?.[field];
+      return [label, state(value, "Reageert", "Mislukt"), value === false ? "warning" : "",
+        value === false ? warning : ""];
     }),
     ["Wifi- en mesh-apparaten", count(latest.wifi_clients), latest.wifi_weak ? "warning" : "",
       Number.isFinite(latest.wifi_weak) ? count(latest.wifi_weak) + " / " + count(latest.wifi_signal_count) + " " + t("met signaal van −75 dBm of zwakker") : ""],
@@ -2040,6 +2064,16 @@ function renderRouterHealth(samples) {
       entries.push({timestamp: previous.timestamp + 60});
       events.push([row.timestamp, "Meetgat", "warning"]);
     }
+    if (row.log_gap) events.push([row.timestamp, "Mogelijk gat in routerlogs", "warning"]);
+    if (row.errors?.log && !previous?.errors?.log) {
+      events.push([row.timestamp, "Routerlog kon niet worden uitgelezen", "warning"]);
+    }
+    for (const [key, label] of Object.entries(routerLogLabels)) {
+      if (row.log_events?.[key] > 0) {
+        events.push([row.timestamp, t(label) + " × " + count(row.log_events[key]),
+          key === "memory" || key === "conntrack" ? "danger" : "warning"]);
+      }
+    }
     const alerts = healthAlerts(row);
     const priorAlerts = previous ? healthAlerts(previous) : new Map();
     for (const [name, severity] of alerts) {
@@ -2060,11 +2094,23 @@ function renderRouterHealth(samples) {
   const offsets = entries.map(row => row.timestamp - entries[0].timestamp);
   const timeline = {startedAt: new Date(entries[0].timestamp * 1000).toISOString(),
     duration: Math.max(1, offsets.at(-1)), interval: 60};
+  const metricValue = {
+    load_one: row => row.load?.[0],
+    memory_available: row => row.memory?.available,
+    router_ping_ms: row => row.connectivity?.router_ping_ms,
+    dns_ms: row => row.connectivity?.dns_ms,
+    insert_failed: row => row.conntrack_changes?.insert_failed,
+    drop: row => row.conntrack_changes?.drop,
+    early_drop: row => row.conntrack_changes?.early_drop,
+  };
   const series = fields => fields.map(id => ({id, offsets, values: entries.map(row =>
-    id === "load_one" ? row.load?.[0] ?? null : row[id] ?? null)}));
+    (metricValue[id] ? metricValue[id](row) : row[id]) ?? null)}));
   for (const [key, title, fields, unit, fixedScale] of [
     ["resources", "CPU, geheugen en conntrack", ["cpu_pct", "memory_pct", "conntrack_pct"], percent, 100],
     ["wifi", "Wifi- en mesh-apparaten", ["wifi_clients", "wifi_weak"], count],
+    ["memory", "Beschikbaar geheugen", ["memory_available"], mib],
+    ["latency", "Vertraging router en DNS", ["router_ping_ms", "dns_ms"], milliseconds],
+    ["conntrack", "Conntrack- en netlinkdrops per meting", ["insert_failed", "drop", "early_drop", "netlink_drops"], count],
     ["load", "Systeembelasting (1 minuut)", ["load_one"], count],
     ["storage", "Vrije en gebruikte routeropslag (/)", ["storage_available_bytes", "storage_used_bytes"], mib],
     ["database", "Grootte nlbwmon-database", ["database_bytes"], value => Number.isFinite(value) ? bytes(value) : unknown],
@@ -2122,7 +2168,18 @@ function renderRouterHealth(samples) {
     if (severity) row.className = "health-" + severity;
     return row;
   }
-  const occurrences = events.slice(-15).reverse().map(([timestamp, name, severity]) =>
+  const wifiRows = stale ? [] : latest.wifi_groups ?? [];
+  const bands = { "2g": "2,4 GHz", "5g": "5 GHz", "6g": "6 GHz" };
+  el("health-wifi-groups").replaceChildren(...(wifiRows.length ? wifiRows.map(row => diagnosticRow([
+    row.name + (row.mesh ? " · mesh" : ""), bands[row.band] ?? "—", count(row.clients),
+    row.signals ? count(row.weak) + " / " + count(row.signals) : "—",
+    Number.isFinite(row.tx_retries) ? count(row.tx_retries) : "—",
+    Number.isFinite(row.tx_failed) ? count(row.tx_failed) : "—", count(row.moves),
+  ])) : [diagnosticRow([t("Geen actuele radiometingen."), "—", "—", "—", "—", "—", "—"])]));
+  el("health-log-status").textContent = latest.errors?.log ? t("Routerlog kon niet worden uitgelezen.")
+    : latest.log_events ? t("Routermeldingen worden getoond op het moment van uitlezen.")
+    : t("Wachten op de eerste routerlogmeting.");
+  const occurrences = events.slice(-40).reverse().map(([timestamp, name, severity]) =>
     item(stabilityTime.format(new Date(timestamp * 1000)) + " · " + t(name), severity));
   el("health-events").replaceChildren(...(occurrences.length ? occurrences : [item(t("Geen afwijkingen gemeten."))]));
   const errors = [...new Set(Object.values({...latest.diagnostics_errors, ...latest.errors}))];

@@ -32,7 +32,10 @@ class Router:
         if (obj, method) == ("file", "read"):
             return {"data": {"/proc/stat": "cpu  10 0 2 88 0 0 0 0",
                              "/proc/sys/net/netfilter/nf_conntrack_count": "80\n",
-                             "/proc/sys/net/netfilter/nf_conntrack_max": "100\n"}[params["path"]]}
+                             "/proc/sys/net/netfilter/nf_conntrack_max": "100\n",
+                             "/proc/net/stat/nf_conntrack": "entries insert_failed drop early_drop\n0 1 4 2\n0 2 d 0",
+                             "/proc/net/netlink": "sk Eth Pid Groups Rmem Wmem Dump Locks Drops Inode\n"
+                             "0 12 3 0 0 0 0 0 4 120\n0 0 4 0 0 0 0 0 8 121"}[params["path"]]}
         return {}
 
     def nlbw_query(self, *args):
@@ -61,7 +64,20 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(value["netlink_buffer"], 524288)
         self.assertEqual(value["periods"], ["2026-12-01"])
         self.assertEqual(value["log_matches"], 1)
+        self.assertEqual(value["log_events"], {"nlbwmon": 1})
+        self.assertEqual(value["wifi_groups"][0]["weak"], 1)
+        self.assertEqual(value["conntrack_stats"], {"insert_failed": 3, "drop": 17, "early_drop": 2})
+        self.assertEqual(value["netlink_sockets"], {"120": 4})
         self.assertNotIn("private log", str(value))
+
+    def test_log_window_deduplicates_and_marks_lost_overlap(self):
+        old = ["kern.err previous fault", "daemon.info unrelated message"]
+        cursor, _, _ = router_health.log_window(old, [])
+        _, events, gap = router_health.log_window(old + ["kernel: Out of memory"], cursor)
+        self.assertEqual(events, {"memory": 1})
+        self.assertFalse(gap)
+        _, _, gap = router_health.log_window(["unrelated"] * 50, cursor)
+        self.assertTrue(gap)
 
     def test_failed_optional_probe_preserves_other_fields(self):
         router = Router()

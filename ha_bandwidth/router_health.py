@@ -1,12 +1,15 @@
 """Read-only OpenWrt diagnostics and bounded history."""
+import hashlib
 import json
 import logging
 import sqlite3
 import time
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from http.client import HTTPException
 
+from network_stability import health_connectivity
 from openwrt import AccessDenied, OpenWrt, ubus_url
 
 PROBE_ERRORS = (OSError, ValueError, HTTPException)
@@ -43,7 +46,95 @@ def cpu_usage(current, previous):
     return percentage(total - idle, total)
 
 
-def sample(router, wifi=None, *, diagnostics=True):
+def router_log_event(line):
+    message = line.lower()
+    if any(term in message for term in ("out of memory", "oom-kill", "oom_reaper", "invoked oom-killer")):
+        return "memory"
+    if "nlbwmon" in message and any(term in message for term in ("error", "failed", "buffer", "no space", "overrun")):
+        return "nlbwmon"
+    if "conntrack" in message and any(term in message for term in ("table full", "dropping", "failed")):
+        return "conntrack"
+    if "netlink" in message and any(term in message for term in ("enobufs", "no buffer space", "overrun")):
+        return "netlink"
+    if any(term in message for term in ("hostapd:", "wpa_supplicant:", "ieee80211", "mt76")):
+        if any(term in message for term in ("mesh-peer-disconnected", "mesh peer disconnected")):
+            return "mesh"
+        if any(term in message for term in ("disconnected", "deauthenticated", "disassociated",
+                                            "failed", "timed out", "firmware crash", "ap-disabled")):
+            return "wifi"
+    if any(term in message for term in ("netifd:", "pppd[")) and any(
+            term in message for term in ("wan", "connection terminated", "link down")):
+        if any(term in message for term in (" is down", "link down", "connection terminated", "failed", "lost")):
+            return "wan"
+    if any(term in message for term in ("kern.warn", "kern.err", "kern.crit", "kern.alert", "kern.emerg")):
+        return "kernel"
+    return None
+
+
+def log_window(lines, previous):
+    fingerprints = [hashlib.sha256(line.encode()).hexdigest()[:24] for line in lines]
+    overlap = max((size for size in range(1, min(len(previous), len(fingerprints)) + 1)
+                   if previous[-size:] == fingerprints[:size]), default=0)
+    events = {}
+    for line in lines[overlap:]:
+        event = router_log_event(line)
+        if event:
+            events[event] = events.get(event, 0) + 1
+    return fingerprints, events, bool(previous and not overlap and len(lines) == 50)
+
+
+def wifi_groups(devices):
+    groups = {}
+    for device in devices:
+        mesh = device.get("connection") == "Via mesh"
+        name = (device.get("port") if mesh else device.get("radio_name") or device.get("port"))
+        name = name[:64] if isinstance(name, str) else "onbekend"
+        band = device.get("band")
+        band = band if band in ("2g", "5g", "6g") else None
+        row = groups.setdefault((mesh, name, band), {
+            "mesh": mesh, "name": name, "band": band, "clients": 0, "signals": 0, "weak": 0,
+            "tx_retries": None, "tx_failed": None, "moves": 0,
+        })
+        row["clients"] += 1
+        signal = device.get("radio", {}).get("signal")
+        if type(signal) is int:
+            row["signals"] += 1
+            row["weak"] += signal <= -75
+        for key in ("tx_retries", "tx_failed"):
+            delta = device.get(key)
+            if type(delta) is int and delta >= 0:
+                row[key] = (row[key] or 0) + delta
+        row["moves"] += device.get("moved") is True
+    return list(groups.values())[:32]
+
+
+def conntrack_stats(data):
+    rows = [line.split() for line in data.splitlines() if line.strip()]
+    if len(rows) < 2:
+        return {}
+    result = {}
+    for key in ("insert_failed", "drop", "early_drop"):
+        if key not in rows[0]:
+            continue
+        index = rows[0].index(key)
+        try:
+            result[key] = sum(int(row[index], 16) for row in rows[1:])
+        except (ValueError, IndexError):
+            continue
+    return result
+
+
+def netfilter_socket_drops(data):
+    rows = [line.split() for line in data.splitlines() if line.strip()]
+    if not rows or not {"Eth", "Drops", "Inode"}.issubset(rows[0]):
+        return {}
+    protocol, drops, inode = (rows[0].index(key) for key in ("Eth", "Drops", "Inode"))
+    return {row[inode]: int(row[drops]) for row in rows[1:65]
+            if len(row) > max(protocol, drops, inode) and row[protocol] == "12"
+            and number(row[drops]) is not None and number(row[inode]) not in (None, 0)}
+
+
+def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
     result = {"timestamp": int(time.time()), "reachable": None, "errors": {}}
     try:
         url = ubus_url(router.settings["openwrt_url"])
@@ -102,11 +193,15 @@ def sample(router, wifi=None, *, diagnostics=True):
     limit = number(file_data("conntrack_max", prefix + "max"))
     result.update(conntrack_count=count, conntrack_max=limit, conntrack_pct=percentage(count, limit))
 
+    result["conntrack_stats"] = conntrack_stats(file_data("conntrack_stats", "/proc/net/stat/nf_conntrack"))
+    result["netlink_sockets"] = netfilter_socket_drops(file_data("netlink_stats", "/proc/net/netlink"))
+
     if wifi and wifi.get("updated") and wifi.get("devices") is not None:
         age = result["timestamp"] - datetime.fromisoformat(wifi["updated"]).timestamp()
         if -1 <= age < 120 and wifi["devices"]:
             devices = wifi["devices"]
             result["wifi_clients"] = len(devices)
+            result["wifi_groups"] = wifi_groups(devices)
             signals = [row.get("radio", {}).get("signal") for row in devices]
             measured_signals = [signal for signal in signals if type(signal) is int]
             result["wifi_signal_count"] = len(measured_signals)
@@ -119,6 +214,13 @@ def sample(router, wifi=None, *, diagnostics=True):
     instances = [instance for instance in instances.values() if isinstance(instance, dict)]
     if "nlbwmon" not in result["errors"]:
         result["nlbwmon_running"] = any(instance.get("running") is True for instance in instances)
+    logs = read("log", "file", "exec", {"command": "/sbin/logread", "params": ["-l", "50"]})
+    if logs.get("code") == 0 and isinstance(logs.get("stdout"), str):
+        lines = logs["stdout"].splitlines()[-50:]
+        result["log_cursor"], result["log_events"], result["log_gap"] = log_window(lines, list(log_cursor))
+        result["log_matches"] = sum(router_log_event(line) == "nlbwmon" for line in lines)
+    elif "log" not in result["errors"]:
+        result["errors"]["log"] = "OpenWrt kon het logboek niet uitlezen."
     if not diagnostics:
         return result
 
@@ -149,15 +251,6 @@ def sample(router, wifi=None, *, diagnostics=True):
                          and number(entry.get("size")) is not None and not entry.get("name", "").startswith(".")]
                 result["database_bytes"] = sum(int(entry["size"]) for entry in files)
 
-    logs = read("log", "file", "exec", {"command": "/sbin/logread", "params": ["-l", "50"]})
-    if logs.get("code") == 0 and isinstance(logs.get("stdout"), str):
-        result["log_matches"] = sum(
-            "nlbwmon" in line.lower() and any(term in line.lower() for term in
-                                             ("error", "failed", "buffer", "no space", "overrun"))
-            for line in logs["stdout"].splitlines()
-        )
-    elif "log" not in result["errors"]:
-        result["errors"]["log"] = "OpenWrt kon het logboek niet uitlezen."
     return result
 
 
@@ -176,32 +269,59 @@ def history(db, hours=24):
     cutoff = int(time.time()) - hours * 3600
     rows = db.execute("SELECT payload FROM router_health WHERE timestamp BETWEEN ? AND ? ORDER BY timestamp",
                       (cutoff, int(time.time())))
-    return [json.loads(row[0]) for row in rows]
+    samples = [json.loads(row[0]) for row in rows]
+    for sample in samples:
+        sample.pop("log_cursor", None)
+    return samples
 
 
 def monitor(database, settings, wifi_status):
     router = OpenWrt(settings)
     previous, details = {}, {}
+    pool = ThreadPoolExecutor(max_workers=5)
+    cursor = []
+    with closing(database()) as db:
+        row = db.execute("SELECT payload FROM router_health ORDER BY timestamp DESC LIMIT 1").fetchone()
+        if row:
+            saved = json.loads(row[0]).get("log_cursor")
+            if isinstance(saved, list):
+                cursor = saved[-50:]
     next_diagnostics = 0
     keys = ("board", "periods", "netlink_buffer", "database_directory", "storage_temporary",
-            "database_bytes", "log_matches")
+            "database_bytes")
     while True:
         started = time.monotonic()
         try:
             diagnostics = started >= next_diagnostics
-            value = sample(router, wifi_status(), diagnostics=diagnostics)
+            probe = pool.submit(health_connectivity, settings["openwrt_url"], pool)
+            value = sample(router, wifi_status(), diagnostics=diagnostics, log_cursor=cursor)
+            value["connectivity"] = probe.result()
+            next_cursor = value.setdefault("log_cursor", cursor)
+            uptime, last_uptime = value.get("uptime"), previous.get("uptime")
+            if type(uptime) is int and type(last_uptime) is int and uptime >= last_uptime:
+                value["conntrack_changes"] = {
+                    key: total - last for key, total in value.get("conntrack_stats", {}).items()
+                    if (last := previous.get("conntrack_stats", {}).get(key)) is not None and total >= last
+                }
+                previous_sockets = previous.get("netlink_sockets", {})
+                drops = [total - previous_sockets[inode] for inode, total in value.get("netlink_sockets", {}).items()
+                         if inode in previous_sockets and total >= previous_sockets[inode]]
+                if drops:
+                    value["netlink_drops"] = sum(drops)
             value["cpu_pct"] = cpu_usage(value, previous)
             previous = value.copy()
             if diagnostics and value["reachable"]:
                 details = {key: value[key] for key in keys if key in value}
                 details["diagnostics_at"] = value["timestamp"]
                 details["diagnostics_errors"] = {key: error for key, error in value["errors"].items()
-                                                 if key in ("board", "periods", "database", "log")}
+                                                 if key in ("board", "periods", "database")}
                 next_diagnostics = started + 300
             value.update(details)
             value.pop("cpu_ticks", None)
+            value.pop("netlink_sockets", None)
             with closing(database()) as db:
                 store(db, value)
+            cursor = next_cursor
         except (sqlite3.Error, TypeError, AttributeError, ValueError):
             logging.exception("OpenWrt-gezondheidsmeting mislukt")
         time.sleep(max(5, INTERVAL - (time.monotonic() - started)))
