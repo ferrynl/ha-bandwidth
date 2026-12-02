@@ -59,5 +59,11 @@ test("router health shows diagnostics, charts, missing data and period selection
   assert.equal(get("health-results").hidden, true);
   assert.match(get("health-status").textContent, /geen metingen/i);
   assert.deepEqual(calls, ["./api/router-health?hours=24", "./api/router-health?hours=6"]);
+  get("dashboard-link").click();
+  await wait();
+  assert.equal(get("health-panel").hidden, true);
+  assert.equal(get("measurement-panel").hidden, false);
+  assert.equal(get("dashboard-link").getAttribute("aria-pressed"), "true");
+  assert.equal(window.document.querySelectorAll('[data-kind="host"]').length, 1);
   window.close();
 });

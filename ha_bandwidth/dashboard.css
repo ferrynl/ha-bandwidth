@@ -327,7 +327,6 @@ body[data-dashboard-card] .overview-heading{display:none}
     min-height:51px;white-space:normal;padding:5px clamp(4px,.7vw,12px);font-size:clamp(.7rem,1vw,.88rem)}
    .app-shell #dashboard-nav button:is([aria-current=page],:hover),
   .app-shell #dashboard-nav:not(:has(#settings-link[aria-current=page])) [aria-pressed=true]{border-bottom-color:#4299e1;color:var(--text)}
-  .app-shell #dashboard-nav:has(.source-navigation [aria-pressed=true]) #dashboard-link:not(:hover){border-bottom-color:transparent}
   .app-shell #dashboard-nav button .nav-icon{width:17px;height:17px;margin-inline-end:.28rem}
 }
 @media(max-width:999px){

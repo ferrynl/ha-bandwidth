@@ -426,12 +426,9 @@ const settingsLink = el("settings-link");
 function selectPage(settings) {
   dashboardPage.hidden = settings;
   settingsPage.hidden = !settings;
-  dashboardLink.toggleAttribute("aria-current", !settings);
   settingsLink.toggleAttribute("aria-current", settings);
-  if (!settings) dashboardLink.setAttribute("aria-current", "page");
   if (settings) settingsLink.setAttribute("aria-current", "page");
 }
-dashboardLink.addEventListener("click", () => selectPage(false));
 settingsLink.addEventListener("click", () => selectPage(true));
 const format = new Intl.NumberFormat(locale, {maximumFractionDigits: 2});
 const views = {
@@ -2268,7 +2265,7 @@ async function load() {
 }
 
 for (const [key, change] of [
-  ["kind", value => { kind = value; source = ""; sourceLabel = ""; }],
+  ["kind", value => { kind = value; source = ""; sourceLabel = ""; selectPage(false); }],
   ["period", value => { period = value; }],
 ]) {
   const buttons = document.querySelectorAll("[data-" + key + "]");
@@ -2810,11 +2807,11 @@ if (!embeddedCard && !shared && document.defaultView) {
   mobile.className="mobile-navigation";
   mobile.setAttribute("aria-label",labels[0]);
   for(const key of ["host","device","live","stability"]){
-    const original=sources.querySelector('[data-kind="'+key+'"]');
+    const original=nav.querySelector('[data-kind="'+key+'"]');
     const button=document.createElement("button");
     button.type="button"; button.textContent=original.textContent;
     button.dataset.mobileKind=key; button.classList.add("btn");
-    button.addEventListener("click",()=>{dashboardLink.click();original.click();root.classList.remove("mobile-menu-open");});
+    button.addEventListener("click",()=>original.click());
     mobile.append(button);
   }
   const more=document.createElement("button");
@@ -2826,12 +2823,11 @@ if (!embeddedCard && !shared && document.defaultView) {
   function syncNav(){
     const settings=!settingsPage.hidden;
     for(const button of mobile.querySelectorAll("[data-mobile-kind]")){
-      button.setAttribute("aria-pressed",String(!settings && sources.querySelector('[data-kind="'+button.dataset.mobileKind+'"]').getAttribute("aria-pressed")==="true"));
+      button.setAttribute("aria-pressed",String(!settings && nav.querySelector('[data-kind="'+button.dataset.mobileKind+'"]').getAttribute("aria-pressed")==="true"));
     }
   }
   nav.addEventListener("click",event=>{
     if(event.target.closest("button")){
-      if(event.target.closest("[data-kind]")) dashboardLink.click();
       root.classList.remove("mobile-menu-open");
       more.setAttribute("aria-expanded","false");
       syncNav();
@@ -2839,7 +2835,7 @@ if (!embeddedCard && !shared && document.defaultView) {
   });
   mobile.addEventListener("click",()=>{more.setAttribute("aria-expanded",String(root.classList.contains("mobile-menu-open")));syncNav();});
   syncNav();
-  const iconNames={host:"server",app:"apps",peer:"world",device:"devices",compare:"arrows-exchange",live:"activity",stability:"network",health:"activity",backup:"database"};
+  const iconNames={host:"dashboard",app:"apps",peer:"world",device:"devices",compare:"arrows-exchange",live:"activity",stability:"network",health:"activity",backup:"database"};
   fetch("./tabler-icons.json").then(response=>{if(!response.ok)throw Error("Icons unavailable");return response.json();}).then(icons=>{
     const add=(button,name)=>{
       if(!icons[name])return;
