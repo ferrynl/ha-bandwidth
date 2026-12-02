@@ -60,6 +60,12 @@ const path = require('node:path');
    }
    await page.locator('.source-navigation [data-kind="health"]').click();
    await page.locator('#health-storage svg').waitFor();
+   const title = await page.locator('#health-title').boundingBox();
+   const brand = await page.locator('main>header h1').boundingBox();
+   assert(Math.abs(title.x - brand.x) <= 1);
+   const health = await page.locator('#health-panel').boundingBox();
+   assert(health.width >= width * .9);
+   assert(await page.locator('#health-storage .health-chart-area').count());
    await page.locator('#health-database svg').waitFor();
    assert.match(await page.locator('#health-overview .health-danger').textContent(),/96%/);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth));

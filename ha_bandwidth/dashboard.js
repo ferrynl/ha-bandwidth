@@ -1429,8 +1429,9 @@ function stabilityChart(id, heading, series, labels, unit, scale, timeline) {
     container.textContent = t(id.startsWith("health-") ? "Geen metingen voor deze periode." : "Start een nieuwe test voor de pinggrafiek.");
     return;
   }
+  const healthChart = id.startsWith("health-");
   const width = 460;
-  const height = 160;
+  const height = healthChart ? 192 : 160;
   const left = 55, right = width - 12, top = 10, bottom = height - 28;
   const last = Math.max(1, labels.length - 1);
   const y = value => bottom - value / scale * (bottom - top);
@@ -1460,13 +1461,31 @@ function stabilityChart(id, heading, series, labels, unit, scale, timeline) {
     const color = stabilityColors[target];
     const group = svg("g", {"data-stability-series": target});
     let path = "";
+    let fill = "";
+    let areaStart;
+    const finishArea = () => {
+      if (areaStart === undefined) return;
+      fill += " V" + bottom + " H" + areaStart + " Z";
+      areaStart = undefined;
+    };
     values.forEach((value, index) => {
-      if (!Number.isFinite(value)) return;
+      if (!Number.isFinite(value)) {
+        if (healthChart) finishArea();
+        return;
+      }
       const seconds = offsets?.[index] ?? index * (timeline?.interval ?? 1);
       const px = timeline ? left + samplePosition(line, index) * (right - left) : x(index), py = y(value);
       if (target !== "background_events") {
         path += (Number.isFinite(values[index - 1]) ? " L" : " M") + px + " " + py;
-        if (values.length > 100 && (Number.isFinite(values[index - 1]) || Number.isFinite(values[index + 1]))) return;
+        if (healthChart) {
+          if (areaStart === undefined) {
+            areaStart = px;
+            fill += " M" + px + " " + bottom;
+          }
+          fill += " L" + px + " " + py;
+        }
+        if (values.length > (healthChart ? 20 : 100) &&
+            (Number.isFinite(values[index - 1]) || Number.isFinite(values[index + 1]))) return;
       }
       const point = svg("circle", {cx: px, cy: py, r: 2.5, fill: color});
       const tooltip = svg("title");
@@ -1475,7 +1494,12 @@ function stabilityChart(id, heading, series, labels, unit, scale, timeline) {
       point.append(tooltip);
       group.append(point);
     });
-    if (path) group.prepend(svg("path", {d: path, fill: "none", stroke: color, "stroke-width": 1.6}));
+    if (path) group.prepend(svg("path", {d: path, fill: "none", stroke: color,
+      "stroke-width": healthChart ? 2.4 : 1.6, class: healthChart ? "health-chart-line" : ""}));
+    if (healthChart && fill) {
+      finishArea();
+      group.prepend(svg("path", {d: fill, fill: color, class: "health-chart-area"}));
+    }
     graph.append(group);
     const key = document.createElement("span");
     key.style.setProperty("--series-color", color);
