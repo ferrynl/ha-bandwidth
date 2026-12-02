@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 import app_settings
 from app_settings import retention_days
 import rollup
+import router_health
 from migrations import migrate
 import adguard
 from csv_export import CSV_COLUMNS, csv_safe, csv_text
@@ -195,6 +196,7 @@ def initialize():
     with closing(database()) as db:
         db.execute("PRAGMA journal_mode = WAL")
         migrate(db)
+        router_health.initialize(db)
 
 
 def choose_interface():
@@ -911,6 +913,22 @@ class Dashboard(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         url = urlsplit(self.path)
+        if url.path == "/api/router-health":
+            hours = parse_qs(url.query, keep_blank_values=True).get("hours", ["24"])
+            if hours not in (["6"], ["24"], ["168"]):
+                self.send_json_error(400, "Kies 6, 24 of 168 uur.")
+                return
+            samples = []
+            try:
+                if OPENWRT_ENABLED:
+                    with closing(database()) as db:
+                        samples = router_health.history(db, int(hours[0]))
+            except sqlite3.Error:
+                logging.exception("OpenWrt-geschiedenis kon niet worden gelezen")
+                self.send_json_error(503, "OpenWrt-geschiedenis is tijdelijk niet beschikbaar.")
+                return
+            self.reply(json.dumps({"configured": OPENWRT_ENABLED, "samples": samples}).encode(), "application/json")
+            return
         if url.path == "/api/network-stability":
             settings = load_app_settings()
             state = {**STABILITY.snapshot(), "nextdns_profile": settings.get("nextdns_profile", ""),
@@ -1239,6 +1257,8 @@ if __name__ == "__main__":
     logging.info("HA-Bandwidth %s gestart op poort 63187", version)
     threading.Thread(target=backup_scheduler, daemon=True).start()
     threading.Thread(target=collect, daemon=True).start()
+    if OPENWRT_ENABLED:
+        threading.Thread(target=router_health.monitor, args=(database, SETTINGS, lambda: WIFI_STATUS), daemon=True).start()
     threading.Thread(target=STABILITY.monitor, args=(SETTINGS.get("openwrt_url", ""), background_traffic), daemon=True).start()
     if SETTINGS.get("create_ha_dashboard", True):
         threading.Thread(target=provision_dashboard, daemon=True).start()

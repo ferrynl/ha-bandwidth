@@ -1,3 +1,9 @@
+## 0.23.0
+
+- Nieuw dashboard OpenWrt-gezondheid met CPU-, geheugen-, conntrack- en wifi-metingen.
+- Vergrootbare grafieken, waarschuwingen, meetgaten en gedetecteerde routerherstarts.
+- nlbwmon-diagnostiek en maximaal 90 dagen meetgeschiedenis met ondersteuning voor back-up en herstel.
+
 ## 0.21.0
 
 - Responsive dashboard with collapsible desktop navigation and mobile bottom menu.

@@ -448,7 +448,7 @@ const embeddedCard = pageUrl.searchParams.get("card");
 const embeddedKind = pageUrl.searchParams.get("kind");
 if (embeddedCards.has(embeddedCard)) document.body.dataset.dashboardCard = embeddedCard;
 let kind = embeddedCard === "live" ? "live" : embeddedKind;
-if (!Object.hasOwn(views, kind) && !["backup", "live", "stability"].includes(kind)) kind = "host";
+if (!Object.hasOwn(views, kind) && !["backup", "live", "stability", "health"].includes(kind)) kind = "host";
 const livePanel = el("live-panel");
 for (const button of document.querySelectorAll("[data-kind]")) {
   button.setAttribute("aria-pressed", String(button.dataset.kind === kind));
@@ -1323,6 +1323,8 @@ const ipv4Inputs = {
 };
 const stabilityNames = {router: t("Router of gateway"), cloudflare: "Cloudflare", quad9: "Quad9"};
 const stabilityColors = {
+  cpu_pct: "#76bbff", memory_pct: "#65e1ad", conntrack_pct: "#f4be68",
+  wifi_clients: "#76bbff", wifi_weak: "#ff906b", load_one: "#ce9bff",
   router: "#65e1ad", cloudflare: "#76bbff", quad9: "#f4be68",
   doh: "#ce9bff", dot: "#ff96c1", ipv4_primary: "#ff8e76", ipv4_secondary: "#9ad8ef",
   ipv6_primary: "#cae578", ipv6_secondary: "#f4dad0",
@@ -1334,7 +1336,8 @@ const nextdnsNames = {
 };
 const dnsChartNames = {doh: "DoH", dot: "DoT", ipv4_primary: "IPv4 1", ipv4_secondary: "IPv4 2",
   ipv6_primary: "IPv6 1", ipv6_secondary: "IPv6 2"};
-const diagnosticNames = {background_events: "Afwijking", traffic_down: "Download", traffic_up: "Upload"};
+const diagnosticNames = {cpu_pct: "CPU", memory_pct: "Geheugen", conntrack_pct: "Conntrack",
+  wifi_clients: "Wifi en mesh", wifi_weak: "Zwak signaal", load_one: "Systeembelasting", background_events: "Afwijking", traffic_down: "Download", traffic_up: "Upload"};
 const stabilityLabel = id => stabilityNames[id] ?? (diagnosticNames[id] ? t(diagnosticNames[id]) : "NextDNS " + dnsChartNames[id]);
 const chartModels = new Map();
 const chartVisibility = new Map();
@@ -1395,7 +1398,7 @@ function stabilityChart(id, heading, series, labels, unit, scale, timeline) {
   const available = series.filter(line => line.values.some(Number.isFinite));
   chartModels.delete(id);
   if (!available.length) {
-    container.textContent = t("Start een nieuwe test voor de pinggrafiek.");
+    container.textContent = t(id.startsWith("health-") ? "Geen metingen voor deze periode." : "Start een nieuwe test voor de pinggrafiek.");
     return;
   }
   const width = 460;
@@ -1893,6 +1896,173 @@ async function startStability(duration) {
   }
 }
 
+const healthPanel = el("health-panel");
+const healthHours = el("health-hours");
+const healthMetrics = [
+  ["cpu_pct", "CPU", 80, 95, "Controleer welke processen op de router veel CPU gebruiken."],
+  ["memory_pct", "Geheugen", 80, 90, "Controleer welke processen op de router veel geheugen gebruiken."],
+  ["conntrack_pct", "Conntrack", 75, 90, "Controleer welke apparaten veel verbindingen openen."],
+  ["storage_pct", "Routeropslag", 80, 90, "Controleer de vrije ruimte op de router."],
+];
+let healthRequest = 0;
+
+function healthAlerts(row) {
+  const alerts = new Map();
+  if (row.reachable === false) alerts.set("OpenWrt-uitlezing mislukt", "danger");
+  if (row.nlbwmon_running === false) alerts.set("nlbwmon draait niet", "danger");
+  for (const [field, label, warn, critical] of healthMetrics) {
+    if (Number.isFinite(row[field]) && row[field] >= warn) {
+      alerts.set(label + " · hoge belasting", row[field] >= critical ? "danger" : "warning");
+    }
+  }
+  return alerts;
+}
+
+function renderRouterHealth(samples) {
+  const latest = samples.at(-1);
+  const stale = Date.now() / 1000 - latest.timestamp > 150;
+  const unknown = t("Onbekend");
+  const count = value => Number.isFinite(value) ? format.format(value) : unknown;
+  const state = (value, yes, no) => value === true ? t(yes) : value === false ? t(no) : unknown;
+  const cards = [
+    ["OpenWrt-uitlezing", state(latest.reachable, "Beschikbaar", "Mislukt"),
+      latest.reachable === false ? "danger" : "", latest.reachable === false ? "Controleer de routerverbinding en het OpenWrt-logboek." : ""],
+    ...healthMetrics.map(([field, label, warn, critical, advice]) => {
+      const value = latest[field];
+      const severity = value >= critical ? "danger" : value >= warn ? "warning" : "";
+      const detail = field === "conntrack_pct" && Number.isFinite(latest.conntrack_count)
+        ? count(latest.conntrack_count) + " / " + count(latest.conntrack_max) : "";
+      return [label, Number.isFinite(value) ? percent(value) : unknown, severity,
+        [detail, severity ? t(advice) : ""].filter(Boolean).join(" · ")];
+    }),
+    ["Wifi- en mesh-apparaten", count(latest.wifi_clients), latest.wifi_weak ? "warning" : "",
+      Number.isFinite(latest.wifi_weak) ? count(latest.wifi_weak) + " / " + count(latest.wifi_signal_count) + " " + t("met signaal van −75 dBm of zwakker") : ""],
+    ["nlbwmon", state(latest.nlbwmon_running, "Actief", "Gestopt"), latest.nlbwmon_running === false ? "danger" : "",
+      latest.nlbwmon_running === false ? "Controleer de service en de logs op je router." : ""],
+  ];
+  el("health-overview").replaceChildren(...cards.map(([label, value, severity, detail]) => {
+    const card = document.createElement("article");
+    const heading = document.createElement("small");
+    heading.textContent = t(label);
+    const reading = document.createElement("strong");
+    reading.textContent = stale ? unknown : value;
+    if (!stale && severity) {
+      reading.className = "health-" + severity;
+      reading.textContent += " · " + t(severity === "danger" ? "Kritiek" : "Waarschuwing");
+    }
+    card.append(heading, reading);
+    if (!stale && detail) {
+      const note = document.createElement("small");
+      note.textContent = t(detail);
+      card.append(note);
+    }
+    return card;
+  }));
+  el("health-status").textContent = (stale ? t("De laatst ontvangen meting is verouderd.") + " " : "")
+    + stabilityTime.format(new Date(latest.timestamp * 1000));
+
+  const entries = [];
+  let previous;
+  let bootTime;
+  const events = [];
+  for (const row of samples) {
+    if (previous && row.timestamp - previous.timestamp > 150) {
+      entries.push({timestamp: previous.timestamp + 60});
+      events.push([row.timestamp, "Meetgat", "warning"]);
+    }
+    const alerts = healthAlerts(row);
+    const priorAlerts = previous ? healthAlerts(previous) : new Map();
+    for (const [name, severity] of alerts) {
+      if (priorAlerts.get(name) !== severity) events.push([row.timestamp, name, severity]);
+    }
+    if (Number.isFinite(row.uptime)) {
+      const currentBoot = row.timestamp - row.uptime;
+      if (bootTime !== undefined && currentBoot > bootTime + 15) {
+        events.push([row.timestamp, "Router opnieuw gestart", "warning"]);
+      }
+      bootTime = currentBoot;
+    }
+    entries.push(row);
+    previous = row;
+  }
+
+  const labels = entries.map(row => diagnosticTime.format(new Date(row.timestamp * 1000)));
+  const offsets = entries.map(row => row.timestamp - entries[0].timestamp);
+  const timeline = {startedAt: new Date(entries[0].timestamp * 1000).toISOString(),
+    duration: Math.max(1, offsets.at(-1)), interval: 60};
+  const series = fields => fields.map(id => ({id, offsets, values: entries.map(row =>
+    id === "load_one" ? row.load?.[0] ?? null : row[id] ?? null)}));
+  for (const [key, title, fields, unit, fixedScale] of [
+    ["resources", "CPU, geheugen en conntrack", ["cpu_pct", "memory_pct", "conntrack_pct"], percent, 100],
+    ["wifi", "Wifi- en mesh-apparaten", ["wifi_clients", "wifi_weak"], count],
+    ["load", "Systeembelasting (1 minuut)", ["load_one"], count],
+  ]) {
+    const lines = series(fields);
+    stabilityChart("health-" + key, title, lines, labels, unit, fixedScale ?? chartPeak(lines), timeline);
+  }
+
+  const diagnostics = [
+    ["Router", latest.board?.model],
+    ["OpenWrt-versie", latest.board?.release ?? latest.board?.version],
+    ["Uptime", Number.isFinite(latest.uptime) ? count(Math.floor(latest.uptime / 60)) + " min" : null],
+    ["Netlinkbuffer", Number.isFinite(latest.netlink_buffer) ? bytes(latest.netlink_buffer) : null],
+    ["Databasemap", latest.database_directory],
+    ["Opslag", state(latest.storage_temporary, "Tijdelijk pad", "Controleer of de map op blijvende opslag staat")],
+    ["Databasegrootte", Number.isFinite(latest.database_bytes) ? bytes(latest.database_bytes) : null],
+    ["Meetperiodes", Array.isArray(latest.periods) ? latest.periods.join(", ") : null],
+    ["nlbwmon-meldingen in de laatste 50 logregels", Number.isFinite(latest.log_matches) ? count(latest.log_matches) : null],
+    ["Diagnostiek bijgewerkt", Number.isFinite(latest.diagnostics_at)
+      ? stabilityTime.format(new Date(latest.diagnostics_at * 1000)) : null],
+  ];
+  el("health-diagnostics").replaceChildren(...diagnostics.flatMap(([label, value]) => {
+    const term = document.createElement("dt");
+    term.textContent = t(label);
+    const definition = document.createElement("dd");
+    definition.textContent = typeof value === "string" && value ? t(value) : unknown;
+    if (label === "Opslag" && latest.storage_temporary === true ||
+        label === "nlbwmon-meldingen in de laatste 50 logregels" && latest.log_matches > 0) {
+      definition.className = "health-warning";
+    }
+    return [term, definition];
+  }));
+  function item(text, severity) {
+    const row = document.createElement("li");
+    row.textContent = text;
+    if (severity) row.className = "health-" + severity;
+    return row;
+  }
+  const occurrences = events.slice(-15).reverse().map(([timestamp, name, severity]) =>
+    item(stabilityTime.format(new Date(timestamp * 1000)) + " · " + t(name), severity));
+  el("health-events").replaceChildren(...(occurrences.length ? occurrences : [item(t("Geen afwijkingen gemeten."))]));
+  const errors = [...new Set(Object.values({...latest.diagnostics_errors, ...latest.errors}))];
+  el("health-errors").replaceChildren(...(errors.length ? errors.map(error => item(error)) :
+    [item(t("Geen uitleesfouten gemeld."))]));
+}
+
+async function loadRouterHealth() {
+  const id = ++healthRequest;
+  const results = el("health-results");
+  try {
+    const response = await fetch("./api/router-health?hours=" + healthHours.value);
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    if (id !== healthRequest || kind !== "health") return;
+    results.hidden = !data.configured || !data.samples.length;
+    if (results.hidden) {
+      el("health-status").textContent = t(data.configured
+        ? "Nog geen metingen in deze periode." : "Stel OpenWrt in om routergezondheid te meten.");
+      return;
+    }
+    renderRouterHealth(data.samples);
+  } catch {
+    if (id !== healthRequest || kind !== "health") return;
+    results.hidden = true;
+    el("health-status").textContent = t("Routermetingen ophalen mislukt.");
+  }
+}
+
+healthHours.addEventListener("change", loadRouterHealth);
+
 async function load() {
   const id = ++request;
   const backup = kind === "backup";
@@ -1902,8 +2072,14 @@ async function load() {
   livePanel.hidden = !live;
   const stability = kind === "stability";
   stabilityPanel.hidden = !stability;
-  el("measurement-panel").hidden = backup || live || stability;
-  el("status").hidden = live || stability;
+  const health = kind === "health";
+  healthPanel.hidden = !health;
+  el("measurement-panel").hidden = backup || live || stability || health;
+  el("status").hidden = live || stability || health;
+  if (health) {
+    await loadRouterHealth();
+    return;
+  }
   if (stability) {
     await loadStability();
     return;
@@ -2514,7 +2690,7 @@ if (!embeddedCard && !shared && document.defaultView) {
   });
   mobile.addEventListener("click",()=>{more.setAttribute("aria-expanded",String(root.classList.contains("mobile-menu-open")));syncNav();});
   syncNav();
-  const iconNames={host:"server",app:"apps",peer:"world",device:"devices",compare:"arrows-exchange",live:"activity",stability:"network",backup:"database"};
+  const iconNames={host:"server",app:"apps",peer:"world",device:"devices",compare:"arrows-exchange",live:"activity",stability:"network",health:"activity",backup:"database"};
   fetch("./tabler-icons.json").then(response=>{if(!response.ok)throw Error("Icons unavailable");return response.json();}).then(icons=>{
     const add=(button,name)=>{
       if(!icons[name])return;

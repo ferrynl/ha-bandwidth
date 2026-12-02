@@ -49,6 +49,24 @@ Gebruik **NextDNS instellen** om je profiel-ID op te slaan. De app test je profi
 
 Bij verlies of vertraging geeft het dashboard advies over de verbinding naar de router, WAN of DNS. Pak bij een terugkerende storing de uitgebreide test erbij terwijl het probleem speelt en vergelijk met een eerder meetmoment. De laatste 30 testrondes worden bewaard in de appgegevens, ook na een herstart.
 
+## OpenWrt-gezondheid
+
+Open **OpenWrt-gezondheid** in het dashboard. Op mobiel staat het tabblad onder **Meer**.
+De app meet ongeveer elke minuut en bewaart de metingen maximaal 90 dagen. De grafieken tonen
+6 uur, 24 uur of 7 dagen. Vergelijk CPU, geheugen en conntrack met het aantal zichtbare wifi- en
+mesh-apparaten rond een waarschuwing, herstart of meetgat. Bij een onbeantwoorde uitlezing
+blijft er een gat in de grafiek. De OpenWrt-logsamenvatting telt herkenbare nlbwmon-meldingen
+in de laatste 50 regels en bewaart geen ruwe logregels.
+
+De app gebruikt de bestaande OpenWrt-verbinding. Een beperkt routeraccount heeft aanvullend
+leesrechten nodig voor `system.info`, `system.board`, `service.list` voor nlbwmon en
+`file.read` voor `/proc/stat`, `/proc/sys/net/netfilter/nf_conntrack_count` en
+`/proc/sys/net/netfilter/nf_conntrack_max`. Databasegrootte vereist `file.list` voor
+`/etc/nlbwmon-data` of `/var/lib/nlbwmon`. De logcontrole gebruikt uitsluitend
+`file.exec` met `/sbin/logread -l 50`. Onder **Uitleesproblemen en ontbrekende gegevens**
+zie je welke controles het routeraccount niet kan uitvoeren. De uitlezing voert geen wijzigingen
+op de router uit.
+
 ## Verkeer per apparaat
 
 Installeer `luci-app-nlbwmon` op OpenWrt en controleer of **Status → Bandwidth Monitor** op de router verkeer toont. De app gebruikt de bestaande OpenWrt-verbinding en leest hetzelfde overzicht als LuCI. Voor een beperkt routeraccount is leestoegang tot `luci-app-nlbwmon` nodig. Apparaatnamen uit OpenWrt worden gebruikt als ze beschikbaar zijn.
@@ -57,7 +75,7 @@ Open **Apparaten** in HA-Bandwidth. De tabel toont upload en download per appara
 
 ## Back-up
 
-Open **Back-up** om een SQLite-kopie met de volledige meetgeschiedenis te downloaden. Selecteer een SQLite-back-up van HA-Bandwidth, bevestig de vervanging en klik op **Back-up terugzetten**. De app controleert het bestand en bewaart automatisch één downloadbare kopie van de meetgegevens van vóór het terugzetten. Het uploadmaximum is 256 MiB. Een back-up via Home Assistant zelf blijft beschikbaar voor de hele app inclusief instellingen. De bewaarde verkeerspieken worden mee teruggezet. Een oudere back-up zonder pieken laat de huidige pieken ongemoeid.
+Open **Back-up** om een SQLite-kopie met de volledige meetgeschiedenis te downloaden. Selecteer een SQLite-back-up van HA-Bandwidth, bevestig de vervanging en klik op **Back-up terugzetten**. De app controleert het bestand en bewaart automatisch één downloadbare kopie van de meetgegevens van vóór het terugzetten. Het uploadmaximum is 256 MiB. Een back-up via Home Assistant zelf blijft beschikbaar voor de hele app inclusief instellingen. De bewaarde verkeerspieken en routermetingen worden mee teruggezet. Ontbreken deze tabellen in een oudere back-up, dan blijven de huidige metingen behouden.
 
 ## Bronnen en bestemmingen van de server
 
