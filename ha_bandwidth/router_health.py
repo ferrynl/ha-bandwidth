@@ -146,11 +146,11 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
             router.login(url)
             info = router.call(url, router.session, "system", "info", {})
     except AccessDenied as exc:
-        result["errors"]["connection"] = str(exc)
+        result["errors"]["connection"] = f"session.login / system.info: {exc}"
         router.session = ""
         return result
     except PROBE_ERRORS as exc:
-        result["errors"]["connection"] = str(exc)
+        result["errors"]["connection"] = f"session.login / system.info: {exc}"
         result["reachable"] = False
         router.session = ""
         return result
@@ -160,7 +160,7 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
         try:
             return router.call(url, router.session, obj, method, params)
         except PROBE_ERRORS as exc:
-            result["errors"][key] = str(exc)
+            result["errors"][key] = f"{obj}.{method} ({key}): {exc}"
             return {}
 
     def file_data(key, path):
@@ -218,6 +218,12 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
     if logs.get("code") == 0 and isinstance(logs.get("stdout"), str):
         lines = logs["stdout"].splitlines()[-50:]
         result["log_cursor"], result["log_events"], result["log_gap"] = log_window(lines, list(log_cursor))
+        previous = list(log_cursor)
+        fingerprints = result["log_cursor"]
+        overlap = max((size for size in range(1, min(len(previous), len(fingerprints)) + 1)
+                       if previous[-size:] == fingerprints[:size]), default=0)
+        result["log_details"] = [{"category": router_log_event(line), "message": line[:512]}
+                                 for line in lines[overlap:] if router_log_event(line)]
         result["log_matches"] = sum(router_log_event(line) == "nlbwmon" for line in lines)
     elif "log" not in result["errors"]:
         result["errors"]["log"] = "OpenWrt kon het logboek niet uitlezen."
@@ -234,7 +240,7 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
             raise ValueError("nlbwmon gaf geen lijst met meetperiodes.")
         result["periods"] = [p for p in periods if isinstance(p, str)][:100]
     except PROBE_ERRORS as exc:
-        result["errors"]["periods"] = str(exc)
+        result["errors"]["periods"] = f"nlbwmon periods: {exc}"
 
     command = next((instance.get("command") for instance in instances
                     if isinstance(instance.get("command"), list)), [])

@@ -2242,9 +2242,26 @@ function renderRouterHealth(samples) {
     : latest.log_events ? t("Routermeldingen worden getoond op het moment van uitlezen.")
     : t("Wachten op de eerste routerlogmeting.");
   const occurrences = events.slice(-40).reverse().map(([timestamp, name, severity]) =>
-    item(stabilityTime.format(new Date(timestamp * 1000)) + " · " + t(name), severity));
+    {
+      const entry = item(stabilityTime.format(new Date(timestamp * 1000)) + " · " + t(name), severity);
+      const records = samples.find(row => row.timestamp === timestamp)?.log_details;
+      if (Array.isArray(records) && records.length) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "Routerlog";
+        details.append(summary);
+        for (const record of records) {
+          const line = document.createElement("div");
+          line.textContent = record.message;
+          line.style.overflowWrap = "anywhere";
+          details.append(line);
+        }
+        entry.append(details);
+      }
+      return entry;
+    });
   el("health-events").replaceChildren(...(occurrences.length ? occurrences : [item(t("Geen afwijkingen gemeten."))]));
-  const errors = [...new Set(Object.values({...latest.diagnostics_errors, ...latest.errors}))];
+  const errors = Object.entries({...latest.diagnostics_errors, ...latest.errors}).map(([key, error]) => `${key}: ${error}`);
   el("health-errors").replaceChildren(...(errors.length ? errors.map(error => item(error)) :
     [item(t("Geen uitleesfouten gemeld."))]));
 }
