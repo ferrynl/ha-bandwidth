@@ -3,6 +3,20 @@ export function mountDashboard(document, fetch, pageUrl, shared) {
 const locales = {nl: "nl-NL", en: "en-GB", es: "es-ES", de: "de-DE"};
 const translationColumn = {en: 0, es: 1, de: 2};
 const translations = new Map([
+  ["Mogelijke bufferbloat: internetlatentie stijgt tijdens dataverkeer; dit is geen bewijs van verzadiging.",["Possible bufferbloat: internet latency rises during traffic; this does not prove saturation.","Posible bufferbloat: aumenta la latencia durante el tráfico; no demuestra saturación.","Möglicher Bufferbloat: Internetlatenz steigt bei Datenverkehr; kein Nachweis einer Auslastung."]],
+  ["Routerlog",["Router log","Registro del router","Routerprotokoll"]],
+  ["Microsoft Graph HTTPS unavailable",["Microsoft Graph HTTPS unavailable","Microsoft Graph HTTPS no disponible","Microsoft Graph HTTPS nicht erreichbar"]],
+  ["OneDrive HTTPS unavailable",["OneDrive HTTPS unavailable","OneDrive HTTPS no disponible","OneDrive HTTPS nicht erreichbar"]],
+  ["Router TCP retransmissions",["Router TCP retransmissions","Retransmisiones TCP del router","TCP-Neuübertragungen des Routers"]],
+  ["Router TCP resets",["Router TCP resets","Reinicios TCP del router","TCP-Resets des Routers"]],
+  ["Router-local TCP only",["Router-local TCP only","Solo TCP local del router","Nur routerlokales TCP"]],
+  ["WAN RX errors",["WAN RX errors","Errores WAN RX","WAN-RX-Fehler"]],
+  ["WAN TX errors",["WAN TX errors","Errores WAN TX","WAN-TX-Fehler"]],
+  ["WAN RX drops",["WAN RX drops","Descartes WAN RX","WAN-RX-Verwerfungen"]],
+  ["WAN TX drops",["WAN TX drops","Descartes WAN TX","WAN-TX-Verwerfungen"]],
+  ["WAN unavailable",["WAN unavailable","WAN no disponible","WAN nicht verfügbar"]],
+  ["WAN restored",["WAN restored","WAN restaurada","WAN wiederhergestellt"]],
+  ["Filesystem",["Filesystem","Sistema de archivos","Dateisystem"]],
   ["Achtergrondmetingen lopen ook als dit tabblad gesloten is.",["Background measurements continue when this tab is closed.","Las mediciones continúan con esta pestaña cerrada.","Hintergrundmessungen laufen auch bei geschlossenem Tab."]],
   ["Latentie onder belasting · ca. 30 seconden",["Loaded latency · about 30 seconds","Latencia bajo carga · unos 30 segundos","Latenz unter Last · ca. 30 Sekunden"]],
   ["Deze handmatige test verstuurt maximaal 32 MiB en haalt maximaal 64 MiB op bij Cloudflare.",["This manual test sends up to 32 MiB and downloads up to 64 MiB from Cloudflare.","Esta prueba manual envía hasta 32 MiB y descarga hasta 64 MiB de Cloudflare.","Der manuelle Test sendet bis zu 32 MiB und lädt bis zu 64 MiB von Cloudflare."]],
@@ -1392,6 +1406,7 @@ const stabilityStatus = el("stability-status");
 const stabilityStart = el("stability-start");
 const stabilityTime = new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeStyle: "medium"});
 const stabilityAdvice = {
+  possible_bufferbloat: "Mogelijke bufferbloat: internetlatentie stijgt tijdens dataverkeer; dit is geen bewijs van verzadiging.",
   nextdns_system: "NextDNS via HTTPS werkt rechtstreeks, terwijl DNS via Home Assistant hapert. Controleer of OpenWrt of AdGuard Home het juiste NextDNS-profiel doorgeeft.",
   nextdns_doh: "De DNS van Home Assistant reageerde, maar de rechtstreekse NextDNS-test via HTTPS mislukte. Controleer het profiel-ID en toegang tot dns.nextdns.io op poort 443.",
   nextdns_dot: "NextDNS via HTTPS werkt, terwijl TLS hapert. Gebruik je DNS-over-TLS, controleer dan poort 853 en je OpenWrt- of firewallregels.",
@@ -2260,7 +2275,7 @@ function renderRouterHealth(samples) {
       if (Array.isArray(records) && records.length) {
         const details = document.createElement("details");
         const summary = document.createElement("summary");
-        summary.textContent = "Routerlog";
+        summary.textContent = t("Routerlog");
         details.append(summary);
         for (const record of records) {
           const line = document.createElement("div");

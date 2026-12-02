@@ -334,6 +334,37 @@ def run_measurement(openwrt_url, seconds, profile="", ipv4=None, interval=1):
     return {"targets": targets, "dns": dns, "nextdns": protocols, "advice": advice, "sample_interval": interval}
 
 
+def passive_incidents(entry, history):
+    traffic = entry.get("traffic") or {}
+    if traffic.get("kind") not in ("openwrt", "modem"):
+        return []
+    def rate(record):
+        data = record.get("traffic") or {}
+        if data.get("kind") != traffic.get("kind"):
+            return None
+        values = [data.get("rx_bps"), data.get("tx_bps")]
+        return max(values) if all(isinstance(v, (int, float)) for v in values) else None
+
+    current = rate(entry)
+    if current is None or current < 10_000_000:
+        return []
+    quiet = [row for row in history if (speed := rate(row)) is not None and speed < 1_000_000]
+    if len(quiet) < 3:
+        return []
+    targets = entry.get("targets", {})
+    local = targets.get("router", {}).get("p95_ms")
+    if local is None or local > 30:
+        return []
+    elevated = 0
+    for name in INTERNET:
+        value = targets.get(name, {}).get("p95_ms")
+        baseline = [row.get("targets", {}).get(name, {}).get("p95_ms") for row in quiet]
+        baseline = [v for v in baseline if isinstance(v, (int, float))]
+        if value is not None and len(baseline) >= 3 and value >= min(baseline) + 40:
+            elevated += 1
+    return ["possible_bufferbloat"] if elevated == len(INTERNET) else []
+
+
 class NetworkStability:
     def __init__(self, path):
         self.path = path
@@ -408,6 +439,9 @@ class NetworkStability:
                                              if target["ping"]}, "advice": result["advice"], "traffic": traffic()}
                 cutoff = (datetime.now(UTC) - timedelta(days=1)).isoformat()
                 with self.lock:
+                    incidents = passive_incidents(entry, self.background)
+                    if incidents:
+                        entry["advice"] = [code for code in entry["advice"] if code != "stable"] + incidents
                     records = [entry, *[item for item in self.background if item.get("started_at", "") >= cutoff]][:BACKGROUND_LIMIT]
                     self.write_history(self.background_path, records)
                     self.background = records
