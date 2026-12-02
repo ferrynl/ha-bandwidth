@@ -11,12 +11,13 @@ test("router health shows diagnostics, charts, missing data and period selection
     calls.push(path);
     if (path.endsWith("hours=6")) return {configured: true, samples: []};
     return {configured: true, samples: [
-      {timestamp: now - 120, reachable: true, uptime: 600, cpu_pct: 25},
+      {timestamp: now - 120, reachable: true, uptime: 600, cpu_pct: 25, storage_available_bytes: 78 * 1048576},
       {timestamp: now - 60, reachable: false},
       {timestamp: now, reachable: true, cpu_pct: 96, memory_pct: 85, wifi_clients: 23, wifi_weak: 3,
         wifi_signal_count: 21, conntrack_count: 1580, conntrack_max: 2000, conntrack_pct: 79,
         nlbwmon_running: true, board: {model: "Redmi AX6S"}, database_directory: "/etc/nlbwmon-data",
-        database_bytes: 8291, periods: ["2026-12-01"], load: [1.01]},
+        storage_pct: 4, storage_available_bytes: 76 * 1048576, storage_total_bytes: 80 * 1048576,
+        storage_used_bytes: 3 * 1048576, database_bytes: 8291, periods: ["2026-12-01"], load: [1.01]},
     ]};
   });
 
@@ -28,6 +29,10 @@ test("router health shows diagnostics, charts, missing data and period selection
   assert.match(get("health-events").textContent, /OpenWrt-uitlezing mislukt/);
   assert.match(get("health-diagnostics").textContent, /Redmi AX6S.*\/etc\/nlbwmon-data/);
   assert.ok(get("health-resources").querySelector("svg"));
+  assert.match(get("health-overview").textContent, /76 MiB vrij van 80 MiB/);
+  assert.match(get("health-storage-change").textContent, /-2 MiB vrije ruimte over 2 min/);
+  assert.ok(get("health-storage").querySelector("svg"));
+  assert.ok(get("health-database").querySelector("svg"));
   window.document.querySelector('[data-expand-chart="health-resources"]').click();
   assert.equal(get("stability-chart-dialog").open, true);
   assert.ok(get("stability-chart-content").querySelector("input[type=range]"));

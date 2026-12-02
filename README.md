@@ -58,6 +58,11 @@ mesh-apparaten rond een waarschuwing, herstart of meetgat. Bij een onbeantwoorde
 blijft er een gat in de grafiek. De OpenWrt-logsamenvatting telt herkenbare nlbwmon-meldingen
 in de laatste 50 regels en bewaart geen ruwe logregels.
 
+**Routeropslag** toont de vrije en gebruikte ruimte op het rootbestandssysteem (`/`).
+Onder de grafiek staat de verandering binnen de geselecteerde periode en vanaf één uur
+het gemiddelde per dag. **Grootte nlbwmon-database** toont de bestanden in de databasemap
+apart. De map kan op sommige routers op een afzonderlijk bestandssysteem staan.
+
 De app gebruikt de bestaande OpenWrt-verbinding. Een beperkt routeraccount heeft aanvullend
 leesrechten nodig voor `system.info`, `system.board`, `service.list` voor nlbwmon en
 `file.read` voor `/proc/stat`, `/proc/sys/net/netfilter/nf_conntrack_count` en

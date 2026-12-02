@@ -1324,6 +1324,7 @@ const ipv4Inputs = {
 const stabilityNames = {router: t("Router of gateway"), cloudflare: "Cloudflare", quad9: "Quad9"};
 const stabilityColors = {
   cpu_pct: "#76bbff", memory_pct: "#65e1ad", conntrack_pct: "#f4be68",
+  storage_available_bytes: "#65e1ad", storage_used_bytes: "#f4be68", database_bytes: "#76bbff",
   wifi_clients: "#76bbff", wifi_weak: "#ff906b", load_one: "#ce9bff",
   router: "#65e1ad", cloudflare: "#76bbff", quad9: "#f4be68",
   doh: "#ce9bff", dot: "#ff96c1", ipv4_primary: "#ff8e76", ipv4_secondary: "#9ad8ef",
@@ -1337,6 +1338,7 @@ const nextdnsNames = {
 const dnsChartNames = {doh: "DoH", dot: "DoT", ipv4_primary: "IPv4 1", ipv4_secondary: "IPv4 2",
   ipv6_primary: "IPv6 1", ipv6_secondary: "IPv6 2"};
 const diagnosticNames = {cpu_pct: "CPU", memory_pct: "Geheugen", conntrack_pct: "Conntrack",
+  storage_available_bytes: "Beschikbaar", storage_used_bytes: "In gebruik", database_bytes: "Databasegrootte",
   wifi_clients: "Wifi en mesh", wifi_weak: "Zwak signaal", load_one: "Systeembelasting", background_events: "Afwijking", traffic_down: "Download", traffic_up: "Upload"};
 const stabilityLabel = id => stabilityNames[id] ?? (diagnosticNames[id] ? t(diagnosticNames[id]) : "NextDNS " + dnsChartNames[id]);
 const chartModels = new Map();
@@ -1924,6 +1926,9 @@ function renderRouterHealth(samples) {
   const unknown = t("Onbekend");
   const count = value => Number.isFinite(value) ? format.format(value) : unknown;
   const state = (value, yes, no) => value === true ? t(yes) : value === false ? t(no) : unknown;
+  const mib = value => Number.isFinite(value) ? format.format(value / 1048576) + " MiB" : unknown;
+  const storageDetail = Number.isFinite(latest.storage_available_bytes) && Number.isFinite(latest.storage_total_bytes)
+    ? t("{free} vrij van {total}", {free: mib(latest.storage_available_bytes), total: mib(latest.storage_total_bytes)}) : "";
   const cards = [
     ["OpenWrt-uitlezing", state(latest.reachable, "Beschikbaar", "Mislukt"),
       latest.reachable === false ? "danger" : "", latest.reachable === false ? "Controleer de routerverbinding en het OpenWrt-logboek." : ""],
@@ -1931,7 +1936,7 @@ function renderRouterHealth(samples) {
       const value = latest[field];
       const severity = value >= critical ? "danger" : value >= warn ? "warning" : "";
       const detail = field === "conntrack_pct" && Number.isFinite(latest.conntrack_count)
-        ? count(latest.conntrack_count) + " / " + count(latest.conntrack_max) : "";
+        ? count(latest.conntrack_count) + " / " + count(latest.conntrack_max) : field === "storage_pct" ? storageDetail : "";
       return [label, Number.isFinite(value) ? percent(value) : unknown, severity,
         [detail, severity ? t(advice) : ""].filter(Boolean).join(" · ")];
     }),
@@ -1996,10 +2001,31 @@ function renderRouterHealth(samples) {
     ["resources", "CPU, geheugen en conntrack", ["cpu_pct", "memory_pct", "conntrack_pct"], percent, 100],
     ["wifi", "Wifi- en mesh-apparaten", ["wifi_clients", "wifi_weak"], count],
     ["load", "Systeembelasting (1 minuut)", ["load_one"], count],
+    ["storage", "Vrije en gebruikte routeropslag (/)", ["storage_available_bytes", "storage_used_bytes"], mib],
+    ["database", "Grootte nlbwmon-database", ["database_bytes"], value => Number.isFinite(value) ? bytes(value) : unknown],
   ]) {
     const lines = series(fields);
     stabilityChart("health-" + key, title, lines, labels, unit, fixedScale ?? chartPeak(lines), timeline);
   }
+
+  const storageSamples = samples.filter(row => Number.isFinite(row.storage_available_bytes));
+  const firstStorage = storageSamples[0];
+  const lastStorage = storageSamples.at(-1);
+  const elapsedHours = (lastStorage?.timestamp - firstStorage?.timestamp) / 3600;
+  let storageChange = t("Verandering zichtbaar vanaf twee opslagmetingen.");
+  if (elapsedHours > 0) {
+    const delta = lastStorage.storage_available_bytes - firstStorage.storage_available_bytes;
+    const change = new Intl.NumberFormat(locale, {signDisplay: "exceptZero", maximumFractionDigits: 2});
+    const signedMib = value => change.format(value / 1048576) + " MiB";
+    storageChange = t("{change} vrije ruimte over {duration}", {
+      change: signedMib(delta),
+      duration: elapsedHours < 1 ? format.format(elapsedHours * 60) + " min" : format.format(elapsedHours) + " u",
+    });
+    if (elapsedHours >= 1) {
+      storageChange += " · " + t("Gemiddeld {change}/dag", {change: signedMib(delta * 24 / elapsedHours)});
+    }
+  }
+  el("health-storage-change").textContent = storageChange;
 
   const diagnostics = [
     ["Router", latest.board?.model],
