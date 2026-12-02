@@ -1,3 +1,10 @@
+## 0.29.0
+
+- Uitgebreide routerlogs, ubus-foutdetails en storingstijdlijn.
+- HTTPS-bereikbaarheid van Microsoft Graph en OneDrive.
+- Routerlokale TCP-tellers, WAN-fouten en controle van databaseopslag.
+- Passieve waarschuwingen voor mogelijke bufferbloat op basis van verkeer en latentie.
+
 ## 0.28.0
 
 - Geef een actief databudget een eigen pagina en haal de budgetkaart weg uit de overige apppagina’s.
