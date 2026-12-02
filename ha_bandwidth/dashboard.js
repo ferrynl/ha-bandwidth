@@ -210,6 +210,7 @@ const translations = new Map([
   ["Download boven de nullijn en upload eronder",["Download above zero and upload below","Descargas por encima de cero y subidas por debajo","Download oberhalb der Nulllinie, Upload darunter"]],
   ["Verkeer per netwerkinterface",["Traffic by network interface","Tráfico por interfaz de red","Datenverkehr nach Netzwerkschnittstelle"]],
   ["Klik op een regel om de grafiek en totalen op die bron te filteren.",["Select a row to filter the chart and totals by source.","Selecciona una fila para filtrar el gráfico y los totales por fuente.","Wähle eine Zeile aus, um Diagramm und Summen nach Quelle zu filtern."]],
+  ["Gedeeld netwerk · geen aparte tellers",["Shared network · no separate counters","Red compartida · sin contadores propios","Gemeinsames Netzwerk · keine eigenen Zähler"]],
   ["Containers met een gedeeld netwerk",["Containers sharing a network","Contenedores con red compartida","Container mit gemeinsamem Netzwerk"]],
   ["Internetverkeer per wifi- of bekabeld apparaat via OpenWrt Bandwidth Monitor. Klik op een apparaat om alleen het verkeer daarvan te bekijken.",["Internet traffic per wireless or wired device via OpenWrt Bandwidth Monitor. Select a device to see its traffic.","Tráfico de Internet por dispositivo Wi-Fi o cableado mediante OpenWrt Bandwidth Monitor. Selecciona un dispositivo para ver su tráfico.","Internetverkehr pro WLAN- oder kabelgebundenem Gerät über OpenWrt Bandwidth Monitor. Wähle ein Gerät aus, um dessen Datenverkehr zu sehen."]],
   ["Verkeer per apparaat",["Traffic by device","Tráfico por dispositivo","Datenverkehr nach Gerät"]],
@@ -729,7 +730,7 @@ function timeline(data) {
   el("chart").replaceChildren(graph, targets, ticks);
 }
 
-function table(rows) {
+function table(rows, shared = []) {
   const body = el("rows");
   body.replaceChildren();
   for (const row of rows) {
@@ -753,6 +754,20 @@ function table(rows) {
     addDnsName(cell, row.dns_name);
     addIpLookup(cell, row.lookup_ip, row.ipinfo);
     countCells(tr, row.rx, row.tx);
+  }
+  const measured = new Set(rows.map(row => row.source));
+  for (const name of shared) {
+    if (measured.has(name)) continue;
+    const row = body.insertRow();
+    row.dataset.search = name;
+    const cell = row.insertCell();
+    const label = document.createElement("strong");
+    label.textContent = /(?:^|_)ha_bandwidth$/.test(name) ? "HA-Bandwidth" : name;
+    label.title = name;
+    const detail = document.createElement("div");
+    detail.textContent = t("Gedeeld netwerk · geen aparte tellers");
+    cell.append(label, detail);
+    countCells(row, 0, 0, false);
   }
   updateTable("rows");
 }
@@ -1214,7 +1229,7 @@ function show(data) {
   el("chart").parentElement.hidden = !hasData;
   el("chart-details").hidden = !hasData;
   if (hasData) timeline(data);
-  if (!comparing) table(data.rows);
+  if (!comparing) table(data.rows, kind === "app" ? status.shared : undefined);
   showDestinations(data);
   showTopology(data);
   el("shared-section").hidden = kind !== "app" || !(status.shared?.length || status.unavailable?.length);
