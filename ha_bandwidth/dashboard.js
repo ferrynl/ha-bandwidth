@@ -426,12 +426,9 @@ const settingsLink = el("settings-link");
 function selectPage(settings) {
   dashboardPage.hidden = settings;
   settingsPage.hidden = !settings;
-  dashboardLink.toggleAttribute("aria-current", !settings);
   settingsLink.toggleAttribute("aria-current", settings);
-  if (!settings) dashboardLink.setAttribute("aria-current", "page");
   if (settings) settingsLink.setAttribute("aria-current", "page");
 }
-dashboardLink.addEventListener("click", () => selectPage(false));
 settingsLink.addEventListener("click", () => selectPage(true));
 const format = new Intl.NumberFormat(locale, {maximumFractionDigits: 2});
 const views = {
@@ -1366,7 +1363,7 @@ const stabilityNames = {router: t("Router of gateway"), cloudflare: "Cloudflare"
 const stabilityColors = {
   cpu_pct: "#76bbff", memory_pct: "#65e1ad", conntrack_pct: "#f4be68",
   storage_available_bytes: "#65e1ad", storage_used_bytes: "#f4be68", database_bytes: "#76bbff",
-  memory_available: "#65e1ad", router_ping_ms: "#76bbff", dns_ms: "#ce9bff",
+  memory_available: "#65e1ad", router_ping_ms: "#76bbff", dns_ms: "#ce9bff", internet_tcp_ms: "#f4be68",
   insert_failed: "#ff906b", drop: "#76bbff", early_drop: "#f4be68", netlink_drops: "#ce9bff",
   wifi_clients: "#76bbff", wifi_weak: "#ff906b", load_one: "#ce9bff",
   router: "#65e1ad", cloudflare: "#76bbff", quad9: "#f4be68",
@@ -1382,7 +1379,7 @@ const dnsChartNames = {doh: "DoH", dot: "DoT", ipv4_primary: "IPv4 1", ipv4_seco
   ipv6_primary: "IPv6 1", ipv6_secondary: "IPv6 2"};
 const diagnosticNames = {cpu_pct: "CPU", memory_pct: "Geheugen", conntrack_pct: "Conntrack",
   storage_available_bytes: "Beschikbaar", storage_used_bytes: "In gebruik", database_bytes: "Databasegrootte",
-  memory_available: "Beschikbaar geheugen", router_ping_ms: "Router", dns_ms: "Systeem-DNS",
+  memory_available: "Beschikbaar geheugen", router_ping_ms: "Routerping", dns_ms: "Systeem-DNS", internet_tcp_ms: "Internet (TCP 443)",
   insert_failed: "Mislukte toevoegingen", drop: "Drops", early_drop: "Vroegtijdige drops", netlink_drops: "Netfilter-netlinkdrops",
   wifi_clients: "Wifi en mesh", wifi_weak: "Zwak signaal", load_one: "Systeembelasting", background_events: "Afwijking", traffic_down: "Download", traffic_up: "Upload"};
 const stabilityLabel = id => stabilityNames[id] ?? (diagnosticNames[id] ? t(diagnosticNames[id]) : "NextDNS " + dnsChartNames[id]);
@@ -1977,9 +1974,9 @@ const healthMetrics = [
 ];
 let healthRequest = 0;
 const connectivityChecks = [
-  ["router_ping", "Routerping", "Router reageert niet op ping"],
-  ["internet_tcp", "Internet (TCP 443)", "Internetdoelen niet bereikbaar via TCP 443"],
-  ["dns", "Systeem-DNS", "Systeem-DNS geeft geen antwoord"],
+  ["router_ping", "Routerping", "Router reageert niet op ping", "router_ping_ms"],
+  ["internet_tcp", "Internet (TCP 443)", "Internetdoelen niet bereikbaar via TCP 443", "internet_tcp_ms"],
+  ["dns", "Systeem-DNS", "Systeem-DNS geeft geen antwoord", "dns_ms"],
 ];
 const routerLogLabels = {
   memory: "Geheugentekort (OOM)", nlbwmon: "nlbwmon-fout", conntrack: "Conntrack-fout",
@@ -2024,10 +2021,14 @@ function renderRouterHealth(samples) {
       return [label, Number.isFinite(value) ? percent(value) : unknown, severity,
         [detail, severity ? t(advice) : ""].filter(Boolean).join(" · ")];
     }),
-    ...connectivityChecks.map(([field, label, warning]) => {
-      const value = latest.connectivity?.[field];
-      return [label, state(value, "Reageert", "Mislukt"), value === false ? "warning" : "",
-        value === false ? warning : ""];
+    ...connectivityChecks.map(([field, label, warning, timing]) => {
+      const status = latest.connectivity?.[field];
+      const time = latest.connectivity?.[timing];
+      const targets = {cloudflare: "Cloudflare", quad9: "Quad9"};
+      const detail = field === "internet_tcp" && Number.isFinite(time)
+        ? targets[latest.connectivity?.internet_target] ?? "" : "";
+      const value = status === false ? t("Mislukt") : Number.isFinite(time) ? milliseconds(time) : unknown;
+      return [label, value, status === false ? "warning" : "", status === false ? warning : detail];
     }),
     ["Wifi- en mesh-apparaten", count(latest.wifi_clients), latest.wifi_weak ? "warning" : "",
       Number.isFinite(latest.wifi_weak) ? count(latest.wifi_weak) + " / " + count(latest.wifi_signal_count) + " " + t("met signaal van −75 dBm of zwakker") : ""],
@@ -2099,6 +2100,7 @@ function renderRouterHealth(samples) {
     memory_available: row => row.memory?.available,
     router_ping_ms: row => row.connectivity?.router_ping_ms,
     dns_ms: row => row.connectivity?.dns_ms,
+    internet_tcp_ms: row => row.connectivity?.internet_tcp_ms,
     insert_failed: row => row.conntrack_changes?.insert_failed,
     drop: row => row.conntrack_changes?.drop,
     early_drop: row => row.conntrack_changes?.early_drop,
@@ -2109,7 +2111,7 @@ function renderRouterHealth(samples) {
     ["resources", "CPU, geheugen en conntrack", ["cpu_pct", "memory_pct", "conntrack_pct"], percent, 100],
     ["wifi", "Wifi- en mesh-apparaten", ["wifi_clients", "wifi_weak"], count],
     ["memory", "Beschikbaar geheugen", ["memory_available"], mib],
-    ["latency", "Vertraging router en DNS", ["router_ping_ms", "dns_ms"], milliseconds],
+    ["latency", "Vertraging router, internet en DNS", ["router_ping_ms", "internet_tcp_ms", "dns_ms"], milliseconds],
     ["conntrack", "Conntrack- en netlinkdrops per meting", ["insert_failed", "drop", "early_drop", "netlink_drops"], count],
     ["load", "Systeembelasting (1 minuut)", ["load_one"], count],
     ["storage", "Vrije en gebruikte routeropslag (/)", ["storage_available_bytes", "storage_used_bytes"], mib],
@@ -2263,7 +2265,7 @@ async function load() {
 }
 
 for (const [key, change] of [
-  ["kind", value => { kind = value; source = ""; sourceLabel = ""; }],
+  ["kind", value => { kind = value; source = ""; sourceLabel = ""; selectPage(false); }],
   ["period", value => { period = value; }],
 ]) {
   const buttons = document.querySelectorAll("[data-" + key + "]");
@@ -2805,11 +2807,11 @@ if (!embeddedCard && !shared && document.defaultView) {
   mobile.className="mobile-navigation";
   mobile.setAttribute("aria-label",labels[0]);
   for(const key of ["host","device","live","stability"]){
-    const original=sources.querySelector('[data-kind="'+key+'"]');
+    const original=nav.querySelector('[data-kind="'+key+'"]');
     const button=document.createElement("button");
     button.type="button"; button.textContent=original.textContent;
     button.dataset.mobileKind=key; button.classList.add("btn");
-    button.addEventListener("click",()=>{dashboardLink.click();original.click();root.classList.remove("mobile-menu-open");});
+    button.addEventListener("click",()=>original.click());
     mobile.append(button);
   }
   const more=document.createElement("button");
@@ -2821,12 +2823,11 @@ if (!embeddedCard && !shared && document.defaultView) {
   function syncNav(){
     const settings=!settingsPage.hidden;
     for(const button of mobile.querySelectorAll("[data-mobile-kind]")){
-      button.setAttribute("aria-pressed",String(!settings && sources.querySelector('[data-kind="'+button.dataset.mobileKind+'"]').getAttribute("aria-pressed")==="true"));
+      button.setAttribute("aria-pressed",String(!settings && nav.querySelector('[data-kind="'+button.dataset.mobileKind+'"]').getAttribute("aria-pressed")==="true"));
     }
   }
   nav.addEventListener("click",event=>{
     if(event.target.closest("button")){
-      if(event.target.closest("[data-kind]")) dashboardLink.click();
       root.classList.remove("mobile-menu-open");
       more.setAttribute("aria-expanded","false");
       syncNav();
@@ -2834,7 +2835,7 @@ if (!embeddedCard && !shared && document.defaultView) {
   });
   mobile.addEventListener("click",()=>{more.setAttribute("aria-expanded",String(root.classList.contains("mobile-menu-open")));syncNav();});
   syncNav();
-  const iconNames={host:"server",app:"apps",peer:"world",device:"devices",compare:"arrows-exchange",live:"activity",stability:"network",health:"activity",backup:"database"};
+  const iconNames={host:"dashboard",app:"apps",peer:"world",device:"devices",compare:"arrows-exchange",live:"activity",stability:"network",health:"activity",backup:"database"};
   fetch("./tabler-icons.json").then(response=>{if(!response.ok)throw Error("Icons unavailable");return response.json();}).then(icons=>{
     const add=(button,name)=>{
       if(!icons[name])return;

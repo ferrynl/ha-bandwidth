@@ -25,12 +25,11 @@
     <p id="status" role="status">Metingen ophalen…</p>
   </header>
   <nav id="dashboard-nav" aria-label="Pagina">
-    <button class="btn" id="dashboard-link" type="button" aria-current="page">Dashboard</button>
+    <button class="btn" id="dashboard-link" type="button" data-kind="host" aria-pressed="true">Dashboard</button>
     <button class="btn" id="settings-link" type="button">Instellingen</button>
   </nav>
   <section id="dashboard-page">
   <nav aria-label="Meetbron">
-    <button class="btn" type="button" data-kind="host" aria-pressed="true">Server</button>
     <button class="btn" type="button" data-kind="app" aria-pressed="false">Apps</button>
     <button class="btn" type="button" data-kind="peer" aria-pressed="false">IP-adressen</button>
     <button class="btn" type="button" data-kind="device" aria-pressed="false">Apparaten</button>
@@ -175,7 +174,7 @@
         <figure><figcaption>Vrije en gebruikte routeropslag (/)</figcaption><button class="btn" type="button" data-expand-chart="health-storage">Vergroten</button><div id="health-storage"></div><small id="health-storage-change"></small></figure>
         <figure><figcaption>Grootte nlbwmon-database</figcaption><button class="btn" type="button" data-expand-chart="health-database">Vergroten</button><div id="health-database"></div></figure>
         <figure><figcaption>Beschikbaar geheugen</figcaption><button class="btn" type="button" data-expand-chart="health-memory">Vergroten</button><div id="health-memory"></div></figure>
-        <figure><figcaption>Vertraging router en DNS</figcaption><button class="btn" type="button" data-expand-chart="health-latency">Vergroten</button><div id="health-latency"></div></figure>
+        <figure><figcaption>Vertraging router, internet en DNS</figcaption><button class="btn" type="button" data-expand-chart="health-latency">Vergroten</button><div id="health-latency"></div></figure>
         <figure><figcaption>Conntrack- en netlinkdrops per meting</figcaption><button class="btn" type="button" data-expand-chart="health-conntrack">Vergroten</button><div id="health-conntrack"></div></figure>
         <figure><figcaption>Systeembelasting (1 minuut)</figcaption><button class="btn" type="button" data-expand-chart="health-load">Vergroten</button><div id="health-load"></div></figure>
       </div>
