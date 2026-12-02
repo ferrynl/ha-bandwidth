@@ -479,20 +479,32 @@ def calibrate_budget(body, now=None):
     return 200, dict(budget_status(now), enabled=True)
 
 
-def budget_status(now=None):
+def budget_status(now=None, *, include_daily=False):
     """Het huidige databudget, of None als het budget is uitgeschakeld."""
     config = budget_settings(budget_options())
     if config is None:
         return None
     now = now or datetime.now(ZONE)
     start, end = cycle_bounds(now.date(), config["reset_day"])
-    counted, rows = measured_budget_bytes(config, start, end)
+    if include_daily:
+        with closing(database()) as db:
+            daily = [dict(row) for row in db.execute(
+                """SELECT substr(hour, 1, 10) AS day, SUM(rx) AS rx, SUM(tx) AS tx
+                   FROM traffic WHERE kind = ? AND hour >= ? AND hour < ?
+                   GROUP BY day ORDER BY day""",
+                (config["source"], start.isoformat(), end.isoformat()))]
+        counted = sum(row["rx"] + row["tx"] for row in daily)
+        rows = len(daily)
+    else:
+        counted, rows = measured_budget_bytes(config, start, end)
     # Een kalibratie geldt alleen in de cyclus waarin ze is ingesteld. Daarna zijn de metingen compleet.
     calibration = load_app_settings().get("budget_calibration")
     offset = calibration["offset"] if calibration and calibration["cycle_start"] == start.isoformat() else 0
     result = evaluate_budget(config, max(0, counted + offset), now, measured=rows > 0 or offset != 0)
     result["counted"] = counted
     result["offset"] = offset
+    if include_daily:
+        result["daily"] = daily
     result["source_label"] = (SETTINGS.get("upstream_modem_name", "").strip() or "Modem") \
         if config["source"] == "modem" else BUDGET_LABELS[config["source"]]
     return result
@@ -997,7 +1009,7 @@ class Dashboard(BaseHTTPRequestHandler):
             return
         if url.path == "/api/budget":
             try:
-                status = budget_status()
+                status = budget_status(include_daily=parse_qs(url.query).get("details") == ["1"])
             except sqlite3.Error:
                 logging.exception("Databudget kon niet worden berekend")
                 self.send_json_error(500, "Het databudget kon niet worden berekend.")
