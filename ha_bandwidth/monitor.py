@@ -39,6 +39,7 @@ from live_monitor import LiveMonitor
 from network_stability import MODES as STABILITY_MODES, NetworkStability
 from nextdns_probe import IPV4_RANGES, ipv4_address, profile_id
 from destinations import AppDestinations, NetworkCapture, PROTOCOLS, bridge_apps
+import modem
 from modem import DirectZyxel, modem_reading
 from openwrt import OpenWrt, hosts_by_ip
 from ha_dashboard import provision_dashboard
@@ -198,6 +199,7 @@ def initialize():
         db.execute("PRAGMA journal_mode = WAL")
         migrate(db)
         router_health.initialize(db)
+        modem.initialize_health(db)
 
 
 def choose_interface():
@@ -574,6 +576,7 @@ def collect():
     modem_source = "Zyxel direct" if zyxel else "Zyxel via Home Assistant"
     modem_configured = bool(zyxel) or any(SETTINGS.get(key, "").strip() for key in
                            ("modem_download_entity", "modem_upload_entity"))
+    next_modem_health = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
         while True:
             started = time.monotonic()
@@ -615,12 +618,13 @@ def collect():
                     readings.append(openwrt.reading())
                 except (OSError, URLError, ValueError, http.client.HTTPException) as error:
                     router_error = str(error)
+            modem_readings = []
+            measure_modem_health = modem_configured and started >= next_modem_health
             if modem_configured:
                 try:
-                    if zyxel:
-                        readings.extend(zyxel.readings())
-                    else:
-                        readings.append(modem_reading(SETTINGS))
+                    modem_readings = (zyxel.readings(diagnostics=measure_modem_health) if zyxel
+                                      else [modem_reading(SETTINGS)])
+                    readings.extend(modem_readings)
                 except (OSError, URLError, ValueError, http.client.HTTPException) as error:
                     modem_error = str(error)
             if openwrt:
@@ -663,6 +667,21 @@ def collect():
             if last_round is not None and started - last_round > 180:
                 previous = {}
             last_round = started
+            if measure_modem_health:
+                sample = {"timestamp": int(now.timestamp()), "error": modem_error,
+                          "mode": "zyxel" if zyxel else "sensors", "wan": [
+                              {"id": source, "name": label, "rx": rx, "tx": tx,
+                               **(zyxel.health.get("wan_stats", {}).get(label, {}) if zyxel else {})}
+                              for _, _, source, label, rx, tx in modem_readings
+                          ]}
+                if zyxel and not modem_error:
+                    sample["radio"] = zyxel.health.get("radio", {})
+                try:
+                    with closing(database()) as db:
+                        modem.store_health(db, sample)
+                except sqlite3.Error:
+                    logging.exception("Modemmetingen konden niet worden bewaard")
+                next_modem_health = started + 60
             current, rows = deltas(readings, previous)
             previous = current
             if capture:
@@ -929,21 +948,25 @@ class Dashboard(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         url = urlsplit(self.path)
-        if url.path == "/api/router-health":
+        if url.path in ("/api/router-health", "/api/modem-health"):
             hours = parse_qs(url.query, keep_blank_values=True).get("hours", ["24"])
             if hours not in (["6"], ["24"], ["168"]):
                 self.send_json_error(400, "Kies 6, 24 of 168 uur.")
                 return
+            modem_view = url.path == "/api/modem-health"
+            configured = bool(SETTINGS.get("zyxel_direct") or any(SETTINGS.get(key, "").strip()
+                              for key in ("modem_download_entity", "modem_upload_entity"))) if modem_view else OPENWRT_ENABLED
             samples = []
             try:
-                if OPENWRT_ENABLED:
+                if configured:
+                    read_history = modem.health_history if modem_view else router_health.history
                     with closing(database()) as db:
-                        samples = router_health.history(db, int(hours[0]))
+                        samples = read_history(db, int(hours[0]))
             except sqlite3.Error:
-                logging.exception("OpenWrt-geschiedenis kon niet worden gelezen")
-                self.send_json_error(503, "OpenWrt-geschiedenis is tijdelijk niet beschikbaar.")
+                logging.exception("Gezondheidsgeschiedenis kon niet worden gelezen")
+                self.send_json_error(503, "Gezondheidsgeschiedenis is tijdelijk niet beschikbaar.")
                 return
-            self.reply(json.dumps({"configured": OPENWRT_ENABLED, "samples": samples}).encode(), "application/json")
+            self.reply(json.dumps({"configured": configured, "samples": samples}).encode(), "application/json")
             return
         if url.path == "/api/network-stability":
             settings = load_app_settings()

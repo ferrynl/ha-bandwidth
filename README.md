@@ -49,9 +49,16 @@ Gebruik **NextDNS instellen** om je profiel-ID op te slaan. De app test je profi
 
 Bij verlies of vertraging geeft het dashboard advies over de verbinding naar de router, WAN of DNS. Pak bij een terugkerende storing de uitgebreide test erbij terwijl het probleem speelt en vergelijk met een eerder meetmoment. De laatste 30 testrondes worden bewaard in de appgegevens, ook na een herstart.
 
-## OpenWrt-gezondheid
+## Gezondheid
 
-Open **OpenWrt-gezondheid** in het dashboard. Op mobiel staat het tabblad onder **Meer**.
+Open **Gezondheid** in het dashboard en kies rechtsboven **OpenWrt** of **Modem**.
+Op mobiel staat het tabblad onder **Meer**. Bij directe Zyxel-uitlezing toont Modem de
+WAN-tellers per interface, beschikbare pakketfouten en verworpen pakketten, plus
+mobiele status, band, signaalsterkte en signaalkwaliteit wanneer de firmware die gegevens
+levert. De weergave bevat grafieken voor het signaal en de verkeerssnelheid per WAN.
+Een modem dat via Home Assistant-sensoren is gekoppeld toont de ingestelde WAN-tellers
+en hun verkeersgeschiedenis.
+
 De app meet ongeveer elke minuut en bewaart de metingen maximaal 90 dagen. De grafieken tonen
 6 uur, 24 uur of 7 dagen. Vergelijk CPU, geheugen en conntrack met het aantal zichtbare wifi- en
 mesh-apparaten rond een waarschuwing, herstart of meetgat. Bij een onbeantwoorde uitlezing

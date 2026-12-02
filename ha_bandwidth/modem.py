@@ -1,6 +1,9 @@
 """Read cumulative WAN sensors from Home Assistant Core."""
 
+import json
+import math
 import os
+import time
 import re
 from decimal import Decimal, InvalidOperation
 from urllib.error import HTTPError, URLError
@@ -91,6 +94,89 @@ def cellular_counters(data):
     return counters
 
 
+# Only export operational fields, never SIM identifiers or raw modem responses.
+RADIO_TEXT = {"status": "Status", "technology": "Current_Access_Technology",
+              "band": "Current_Band", "module_firmware": "Module_Software_Version"}
+RADIO_NUMBERS = {
+    "rssi": "RSSI", "rsrp": "RSRP", "rsrq": "RSRQ", "sinr": "SINR",
+    "cell_id": "Cell_ID", "pci": "PhyCell_ID", "channel": "RFCN",
+    "uplink_mhz": "Uplink_Bandwidth", "downlink_mhz": "Downlink_Bandwidth", "cqi": "CQI",
+    "mcs": "MCS", "ri": "RI", "pmi": "PMI", "rscp": "RSCP", "ecno": "EcNo",
+}
+WAN_STATS = ("PacketsReceived", "PacketsSent", "ErrorsReceived", "ErrorsSent",
+             "DiscardPacketsReceived", "DiscardPacketsSent")
+
+
+def radio_number(value):
+    try:
+        if type(value) not in (int, float, str):
+            return None
+        parsed = float(value)
+        return parsed if math.isfinite(parsed) and abs(parsed) < 2**53 else None
+    except (ValueError, OverflowError):
+        return None
+
+
+def cellular_health(data):
+    if not isinstance(data, dict):
+        return {}
+    details = {}
+    for key, field in RADIO_TEXT.items():
+        value = data.get("INTF_" + field)
+        if isinstance(value, str) and value.strip() not in ("", "---", "N/A"):
+            details[key] = value.strip()[:96]
+    for key, field in RADIO_NUMBERS.items():
+        value = radio_number(data.get("INTF_" + field))
+        if value is not None and (key not in ("rssi", "rsrp", "rsrq") or value < 0):
+            details[key] = value
+    if data.get("NSA_Enable") is True:
+        nsa = {}
+        for key, field in {"rssi": "RSSI", "rsrp": "RSRP", "rsrq": "RSRQ",
+                           "pci": "PCI", "channel": "RFCN"}.items():
+            value = radio_number(data.get("NSA_" + field))
+            if value is not None and (key not in ("rssi", "rsrp", "rsrq") or value < 0):
+                nsa[key] = value
+        band = data.get("NSA_Band")
+        if isinstance(band, str) and band.strip() not in ("", "---", "N/A"):
+            nsa["band"] = band.strip()[:96]
+        if nsa:
+            details["nsa"] = nsa
+    for key, field in (("roaming_enabled", "CELL_Roaming_Enable"), ("passthrough", "Passthru_Enable")):
+        if type(data.get(field)) is bool:
+            details[key] = data[field]
+    return details
+
+
+def modem_wan_stats(data):
+    result = {}
+    for interface, stats in zip(data["ipIface"], data["ipIfaceSt"]):
+        if not isinstance(interface, dict) or not isinstance(stats, dict):
+            continue
+        name = interface.get("X_ZYXEL_SrvName")
+        if isinstance(name, str) and name in CELLULAR_INTERFACES and interface.get("Name") == "WAN":
+            result[name] = {key: stats[key] for key in WAN_STATS
+                            if type(stats.get(key)) is int and 0 <= stats[key] < 2**63}
+    return result
+
+
+def initialize_health(db):
+    db.execute("CREATE TABLE IF NOT EXISTS modem_health (timestamp INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
+    db.commit()
+
+
+def store_health(db, sample):
+    with db:
+        db.execute("INSERT OR REPLACE INTO modem_health VALUES (?, ?)", (sample["timestamp"], json.dumps(sample)))
+        db.execute("DELETE FROM modem_health WHERE timestamp < ?", (sample["timestamp"] - 90 * 86400,))
+
+
+def health_history(db, hours):
+    now = int(time.time())
+    rows = db.execute("SELECT payload FROM modem_health WHERE timestamp BETWEEN ? AND ? ORDER BY timestamp",
+                      (now - hours * 3600, now))
+    return [json.loads(row[0]) for row in rows]
+
+
 class VerifiedRequestOptions(dict):
     def __setitem__(self, key, value):
         # nr7101 sets verify=False before its first request. Retain the app's setting.
@@ -104,6 +190,7 @@ class DirectZyxel:
         self.router = None
         self.login_status = None
         self.login_result = ""
+        self.health = {}
 
     def observe_login(self, response, **_kwargs):
         if urlsplit(response.url).path != "/UserLogin":
@@ -123,7 +210,7 @@ class DirectZyxel:
         result = f", {self.login_result}" if self.login_result else ""
         return f"Zyxel-inloggen mislukt: /UserLogin HTTP {self.login_status}{result}; geen geldige sessiesleutel."
 
-    def readings(self):
+    def readings(self, *, diagnostics=False):
         from nr7101 import nr7101
         from requests.exceptions import SSLError, Timeout
 
@@ -175,5 +262,13 @@ class DirectZyxel:
         else:
             raise ValueError("De Zyxel-API gaf na opnieuw inloggen geen Traffic_Status terug.")
 
+        counters = cellular_counters(data)
+        if diagnostics:
+            self.health = {"wan_stats": modem_wan_stats(data)}
+            try:
+                self.health["radio"] = cellular_health(self.router.get_json_object("cellwan_status"))
+            except Exception:
+                # The optional endpoint varies by firmware. WAN counters are already available.
+                self.health["radio"] = {}
         return [(name, "modem", f"zyxel:{url.netloc}/{name}", name, rx, tx)
-                for name, (rx, tx) in cellular_counters(data).items()]
+                for name, (rx, tx) in counters.items()]

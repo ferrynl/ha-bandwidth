@@ -1361,6 +1361,8 @@ const ipv4Inputs = {
 };
 const stabilityNames = {router: t("Router of gateway"), cloudflare: "Cloudflare", quad9: "Quad9"};
 const stabilityColors = {
+  modem_rssi: "#76bbff", modem_rsrp: "#65e1ad", modem_nr_rsrp: "#f4be68",
+  modem_rsrq: "#76bbff", modem_sinr: "#65e1ad", modem_nr_rsrq: "#f4be68",
   cpu_pct: "#76bbff", memory_pct: "#65e1ad", conntrack_pct: "#f4be68",
   storage_available_bytes: "#65e1ad", storage_used_bytes: "#f4be68", database_bytes: "#76bbff",
   memory_available: "#65e1ad", router_ping_ms: "#76bbff", dns_ms: "#ce9bff", internet_tcp_ms: "#f4be68",
@@ -1377,7 +1379,8 @@ const nextdnsNames = {
 };
 const dnsChartNames = {doh: "DoH", dot: "DoT", ipv4_primary: "IPv4 1", ipv4_secondary: "IPv4 2",
   ipv6_primary: "IPv6 1", ipv6_secondary: "IPv6 2"};
-const diagnosticNames = {cpu_pct: "CPU", memory_pct: "Geheugen", conntrack_pct: "Conntrack",
+const diagnosticNames = {modem_rssi: "RSSI", modem_rsrp: "RSRP", modem_nr_rsrp: "5G NSA RSRP",
+  modem_rsrq: "RSRQ", modem_sinr: "SINR", modem_nr_rsrq: "5G NSA RSRQ", cpu_pct: "CPU", memory_pct: "Geheugen", conntrack_pct: "Conntrack",
   storage_available_bytes: "Beschikbaar", storage_used_bytes: "In gebruik", database_bytes: "Databasegrootte",
   memory_available: "Beschikbaar geheugen", router_ping_ms: "Routerping", dns_ms: "Systeem-DNS", internet_tcp_ms: "Internet (TCP 443)",
   insert_failed: "Mislukte toevoegingen", drop: "Drops", early_drop: "Vroegtijdige drops", netlink_drops: "Netfilter-netlinkdrops",
@@ -1437,7 +1440,7 @@ function renderCurrentStability(run) {
   }));
 }
 
-function stabilityChart(id, heading, series, labels, unit, scale, timeline) {
+function stabilityChart(id, heading, series, labels, unit, scale, timeline, minimum = 0) {
   const container = el(id);
   const available = series.filter(line => line.values.some(Number.isFinite));
   chartModels.delete(id);
@@ -1450,14 +1453,14 @@ function stabilityChart(id, heading, series, labels, unit, scale, timeline) {
   const height = healthChart ? 192 : 160;
   const left = 55, right = width - 12, top = 10, bottom = height - 28;
   const last = Math.max(1, labels.length - 1);
-  const y = value => bottom - value / scale * (bottom - top);
+  const y = value => bottom - (value - minimum) / (scale - minimum) * (bottom - top);
   const x = index => left + index / last * (right - left);
   const samplePosition = (line, index) => timeline
     ? (line.offsets?.[index] ?? index * timeline.interval) / timeline.duration
     : index / last;
   chartModels.set(id, {available, labels, unit, timeline, width, left, right, top, bottom, samplePosition});
   const graph = svg("svg", {viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": t(heading)});
-  for (const value of [0, scale / 2, scale]) {
+  for (const value of [minimum, (minimum + scale) / 2, scale]) {
     graph.append(svg("line", {x1: left, x2: right, y1: y(value), y2: y(value), stroke: "currentColor", opacity: ".25"}));
     const axis = svg("text", {x: left - 5, y: y(value) + 4, "text-anchor": "end", "font-size": 11, fill: "currentColor"});
     axis.textContent = unit(value);
@@ -2189,29 +2192,157 @@ function renderRouterHealth(samples) {
     [item(t("Geen uitleesfouten gemeld."))]));
 }
 
+const healthDevice = el("health-device");
+const modemInterface = el("modem-health-interface");
+let modemSamples = [];
+
+function renderModemHealth(samples) {
+  const latest = samples.at(-1);
+  const stale = Date.now() / 1000 - latest.timestamp > 150;
+  const radio = !stale && !latest.error ? latest.radio ?? {} : {};
+  const numberWithUnit = (value, unit = "") => Number.isFinite(value)
+    ? format.format(value) + (unit ? " " + unit : "") : "—";
+  const labels = [
+    ["Uitlezing", stale ? "Verouderd" : latest.error ? "Mislukt" : "Beschikbaar"],
+    ["Databron", latest.mode === "zyxel" ? "Zyxel direct" : "Home Assistant"],
+    ["Mobiele verbinding", radio.status === "Up" ? "Verbonden" : radio.status === "Down" ? "Verbroken" : radio.status],
+    ["Technologie", radio.technology], ["Band", radio.band],
+    ["RSRP", numberWithUnit(radio.rsrp, "dBm")], ["RSRQ", numberWithUnit(radio.rsrq, "dB")],
+    ["SINR", numberWithUnit(radio.sinr, "dB")],
+  ];
+  el("modem-health-overview").replaceChildren(...labels.map(([label, value]) => {
+    const card = document.createElement("article");
+    const title = document.createElement("small");
+    title.textContent = t(label);
+    const reading = document.createElement("strong");
+    reading.textContent = value ? t(value) : "—";
+    if (value === "Mislukt" || value === "Verbroken") reading.className = "health-danger";
+    card.append(title, reading);
+    return card;
+  }));
+  el("health-status").textContent = stabilityTime.format(new Date(latest.timestamp * 1000))
+    + (latest.error ? " · " + latest.error : "");
+  el("modem-radio-status").textContent = Object.keys(radio).length ? "" : t(
+    latest.mode === "zyxel" ? "Momenteel geen modemsignaalgegevens beschikbaar."
+      : "Via Home Assistant-sensoren zijn alleen de ingestelde WAN-tellers beschikbaar.");
+  const details = [
+    ["RSSI", numberWithUnit(radio.rssi, "dBm")], ["Cel-ID", numberWithUnit(radio.cell_id)],
+    ["Fysieke cel-ID (PCI)", numberWithUnit(radio.pci)], ["Kanaal (RFCN)", numberWithUnit(radio.channel)],
+    ["Kanaalbreedte downlink", numberWithUnit(radio.downlink_mhz, "MHz")],
+    ["Kanaalbreedte uplink", numberWithUnit(radio.uplink_mhz, "MHz")],
+    ["Modulefirmware", radio.module_firmware],
+    ...[["CQI", "cqi"], ["MCS", "mcs"], ["RI", "ri"], ["PMI", "pmi"],
+      ["RSCP", "rscp"], ["Ec/No", "ecno"]].map(([label, key]) => [label, numberWithUnit(radio[key])]),
+    ["Roaming ingeschakeld", typeof radio.roaming_enabled === "boolean" ? t(radio.roaming_enabled ? "Ja" : "Nee") : null],
+    ["IP-passthrough", typeof radio.passthrough === "boolean" ? t(radio.passthrough ? "Ja" : "Nee") : null],
+    ["5G NSA-band", radio.nsa?.band], ["5G NSA PCI", numberWithUnit(radio.nsa?.pci)],
+    ["5G NSA-kanaal", numberWithUnit(radio.nsa?.channel)],
+    ["5G NSA RSSI", numberWithUnit(radio.nsa?.rssi, "dBm")],
+    ["5G NSA RSRP", numberWithUnit(radio.nsa?.rsrp, "dBm")],
+    ["5G NSA RSRQ", numberWithUnit(radio.nsa?.rsrq, "dB")],
+  ];
+  el("modem-radio-details").replaceChildren(...details.filter(([, value]) => value && value !== "—").flatMap(([label, value]) => {
+    const term = document.createElement("dt");
+    term.textContent = t(label);
+    const definition = document.createElement("dd");
+    definition.textContent = value;
+    return [term, definition];
+  }));
+  const wan = stale || latest.error ? [] : latest.wan;
+  el("modem-health-wan").replaceChildren(...(wan?.length ? wan.map(row => diagnosticRow([
+    row.name, bytes(row.rx), bytes(row.tx),
+    ...["PacketsReceived", "PacketsSent", "ErrorsReceived", "ErrorsSent", "DiscardPacketsReceived",
+      "DiscardPacketsSent"].map(key => numberWithUnit(row[key])),
+  ])) : [diagnosticRow([t("Geen actuele WAN-tellers."), ...Array(8).fill("—")])]));
+  const interfaces = new Map(samples.flatMap(sample => (sample.wan ?? []).map(row => [row.id, row.name])));
+  const selected = modemInterface.value;
+  modemInterface.replaceChildren(...Array.from(interfaces, ([id, name]) => {
+    const option = document.createElement("option");
+    option.value = id;
+    option.textContent = name;
+    return option;
+  }));
+  if (interfaces.has(selected)) modemInterface.value = selected;
+  modemInterface.disabled = !interfaces.size;
+  renderModemCharts(samples);
+}
+
+function renderModemCharts(samples) {
+  const entries = [];
+  for (const row of samples) {
+    const previous = entries.at(-1);
+    if (previous && row.timestamp - previous.timestamp > 150) entries.push({timestamp: previous.timestamp + 60});
+    entries.push(row);
+  }
+  const labels = entries.map(row => diagnosticTime.format(new Date(row.timestamp * 1000)));
+  const offsets = entries.map(row => row.timestamp - entries[0].timestamp);
+  const timeline = {startedAt: new Date(entries[0].timestamp * 1000).toISOString(),
+    duration: Math.max(1, offsets.at(-1)), interval: 60};
+  const radio = [
+    ["strength", "Signaalsterkte (dBm)", "dBm", -150, 0,
+      {modem_rssi: row => row.radio?.rssi, modem_rsrp: row => row.radio?.rsrp,
+        modem_nr_rsrp: row => row.radio?.nsa?.rsrp}],
+    ["quality", "Signaalkwaliteit (dB)", "dB", -40, 50,
+      {modem_rsrq: row => row.radio?.rsrq, modem_sinr: row => row.radio?.sinr,
+        modem_nr_rsrq: row => row.radio?.nsa?.rsrq}],
+  ];
+  for (const [id, title, unit, minimum, maximum, metrics] of radio) {
+    const series = Object.entries(metrics).map(([id, read]) => ({id, offsets, values: entries.map(row => read(row) ?? null)}));
+    const values = series.flatMap(line => line.values.filter(Number.isFinite));
+    const low = Math.min(minimum, ...values);
+    const high = Math.max(maximum, ...values);
+    stabilityChart("health-modem-" + id, title, series, labels,
+      value => Number.isFinite(value) ? format.format(value) + " " + unit : "—", high, timeline, low);
+  }
+  const selected = entries.map(row => row.wan?.find(item => item.id === modemInterface.value));
+  const speeds = [["traffic_down", "rx"], ["traffic_up", "tx"]].map(([id, field]) => ({
+    id, offsets, values: selected.map((row, index) => {
+      const current = row?.[field];
+      const previous = selected[index - 1]?.[field];
+      const elapsed = offsets[index] - offsets[index - 1];
+      return Number.isFinite(current) && Number.isFinite(previous) && current >= previous && elapsed > 0
+        ? (current - previous) * 8 / elapsed / 1e6 : null;
+    }),
+  }));
+  stabilityChart("health-modem-traffic", "Download- en uploadsnelheid", speeds, labels,
+    value => Number.isFinite(value) ? format.format(value) + " Mbit/s" : "—", chartPeak(speeds), timeline);
+}
+
 async function loadRouterHealth() {
   const id = ++healthRequest;
-  const results = el("health-results");
+  const modem = healthDevice.value === "modem";
+  const routerResults = el("health-results");
+  const modemResults = el("modem-health-results");
+  const results = modem ? modemResults : routerResults;
+  (modem ? routerResults : modemResults).hidden = true;
   try {
-    const response = await fetch("./api/router-health?hours=" + healthHours.value);
+    const response = await fetch((modem ? "./api/modem-health?hours=" : "./api/router-health?hours=") + healthHours.value);
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
     if (id !== healthRequest || kind !== "health") return;
+    el("health-period").hidden = !data.configured;
     results.hidden = !data.configured || !data.samples.length;
     if (results.hidden) {
-      el("health-status").textContent = t(data.configured
-        ? "Nog geen metingen in deze periode." : "Stel OpenWrt in om routergezondheid te meten.");
+      el("health-status").textContent = t(data.configured ? "Nog geen metingen in deze periode." :
+        modem ? "Stel een modem of WAN-sensoren in om metingen te zien." : "Stel OpenWrt in om routergezondheid te meten.");
       return;
     }
-    renderRouterHealth(data.samples);
+    if (modem) {
+      modemSamples = data.samples;
+      renderModemHealth(modemSamples);
+    } else {
+      renderRouterHealth(data.samples);
+    }
   } catch {
     if (id !== healthRequest || kind !== "health") return;
     results.hidden = true;
-    el("health-status").textContent = t("Routermetingen ophalen mislukt.");
+    el("health-status").textContent = t(modem ? "Modemmetingen ophalen mislukt." : "Routermetingen ophalen mislukt.");
   }
 }
 
 healthHours.addEventListener("change", loadRouterHealth);
+healthDevice.addEventListener("change", loadRouterHealth);
+modemInterface.addEventListener("change", () => renderModemCharts(modemSamples));
 
 async function load() {
   const id = ++request;

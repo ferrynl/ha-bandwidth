@@ -11,11 +11,12 @@ TABLES = {
     "ipinfo_cache": ("ip", "asn", "as_name", "as_domain"),
     "traffic_alerts": ("timestamp", "kind", "source", "label", "bps", "baseline_bps", "reason", "interval_start", "leaders"),
     "router_health": ("timestamp", "payload"),
+    "modem_health": ("timestamp", "payload"),
 }
 INTEGER_COLUMNS = {"rx", "tx", "port", "protocol", "bps", "baseline_bps"}
 NULLABLE_COLUMNS = {"interval_start"}
 # Tabellen die een oudere back-up mag missen. Dan blijft wat er nu in staat ongemoeid.
-OPTIONAL_TABLES = {"ipinfo_cache", "traffic_alerts", "router_health"}
+OPTIONAL_TABLES = {"ipinfo_cache", "traffic_alerts", "router_health", "modem_health"}
 
 
 def identifier(name):
@@ -71,10 +72,10 @@ def restore(connection, uploaded, rescue, previous):
                 valid = connection.execute(
                     f"SELECT COALESCE(MIN({expected}), 1), 0 FROM incoming.traffic_alerts"
                 ).fetchone()
-            elif table == "router_health":
-                valid = connection.execute("""
+            elif table in ("router_health", "modem_health"):
+                valid = connection.execute(f"""
                     SELECT NOT EXISTS (
-                        SELECT 1 FROM incoming.router_health WHERE NOT CASE
+                        SELECT 1 FROM incoming.{identifier(table)} WHERE NOT CASE
                             WHEN typeof(timestamp) = 'integer' AND timestamp BETWEEN 0 AND 253402300799
                              AND typeof(payload) = 'text' AND length(payload) <= 32768 AND json_valid(payload)
                             THEN json_type(payload) = 'object'
