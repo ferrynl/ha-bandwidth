@@ -41,7 +41,7 @@ test("kalibratie: ongeldig, opslaan, fout en wissen", async () => {
   await submit(page.window, form);
   assert.deepEqual(page.posts[0].body, {used_gb: 37.5});
   assert.equal(page.posts[0].headers["X-HA-Bandwidth-Settings"], "1");
-  assert.match(page.get("budget-note").textContent, /\+27,5 GB|\+27\.5 GB/);
+  assert.match(page.get("calibration-hint").textContent, /\+27,5 GB|\+27\.5 GB/);
   state.fail = true;
   type(page.window, page.get("calibration-used"), "40");
   await submit(page.window, form);

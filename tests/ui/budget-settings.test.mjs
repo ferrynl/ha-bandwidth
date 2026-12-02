@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mountPage, submit, budgetReply, trafficReply} from "./helper.mjs";
+import {mountPage, submit, budgetReply, trafficReply, wait} from "./helper.mjs";
 
 const SAVED = "Opgeslagen. Het databudget is bijgewerkt.";
 
@@ -9,7 +9,7 @@ function server() {
   state.routes = path => {
     if (path.startsWith("./api/settings/budget-config")) return state.fail ? false : state.cfg;
     if (path.startsWith("./api/settings/budget")) return state.cfg;
-    if (path.startsWith("./api/budget")) return state.cfg.limit_gb > 0 ? budgetReply({limit: state.cfg.limit_gb * 1e9}) : {enabled: false};
+    if (path.startsWith("./api/budget")) return state.cfg.limit_gb > 0 ? budgetReply({limit: state.cfg.limit_gb * 1e9, daily: [{day: "2026-11-22", rx: 1200, tx: 300}]}) : {enabled: false};
     if (path.startsWith("./api/settings")) return {retention_days: 400, configured: 400, from_settings_page: false, stored_days: 5, min: 30, max: 3650};
     if (path.startsWith("./api/traffic")) return trafficReply;
   };
@@ -28,6 +28,7 @@ test("het formulier toont de huidige instellingen", async () => {
   assert.equal(page.get("budget-reset-day").value, "1");
   assert.equal(page.get("budget").hidden, true, "budget uit: geen voortgangsbalk");
   assert.equal(page.get("calibration-card").hidden, true, "budget uit: geen kalibratieformulier");
+  assert.equal(page.get("budget-link").hidden, true);
 });
 
 test("ongeldige invoer wordt niet verstuurd", async () => {
@@ -41,7 +42,7 @@ test("ongeldige invoer wordt niet verstuurd", async () => {
   assert.equal(page.posts.length, 0);
 });
 
-test("opslaan verstuurt de waarden met de beschermende header en toont de budgetkaart", async () => {
+test("opslaan verstuurt de waarden met de beschermende header en activeert de aparte budgetpagina", async () => {
   const state = server();
   const page = await mountPage("nl", (path, options) => {
     if (path.startsWith("./api/settings/budget-config")) {
@@ -55,8 +56,17 @@ test("opslaan verstuurt de waarden met de beschermende header en toont de budget
   assert.equal(page.posts[0].path, "./api/settings/budget-config");
   assert.equal(page.posts[0].headers["X-HA-Bandwidth-Settings"], "1");
   assert.equal(page.get("budget-config-status").textContent, SAVED);
-  assert.equal(page.get("budget").hidden, false);
+  assert.equal(page.get("budget-link").hidden, false);
+  assert.equal(page.get("budget").hidden, true);
   assert.equal(page.get("calibration-card").hidden, false);
+  page.get("budget-link").click();
+  await wait();
+  assert.equal(page.get("budget").hidden, false);
+  assert.equal(page.get("measurement-panel").hidden, true);
+  assert.match(page.get("budget-summary").textContent, /Resterend/);
+  assert.match(page.get("budget-daily-rows").textContent, /1,2 kB/);
+  page.window.document.querySelector('[data-kind="app"]').click();
+  assert.equal(page.get("budget").hidden, true);
 });
 
 test("limiet 0 zet het budget uit en een serverfout wordt gemeld", async () => {
@@ -72,6 +82,7 @@ test("limiet 0 zet het budget uit en een serverfout wordt gemeld", async () => {
   await fill(page, {limit: "0"});
   assert.equal(page.get("budget-config-status").textContent, "Opgeslagen. Het databudget staat uit.");
   assert.equal(page.get("budget").hidden, true);
+  assert.equal(page.get("budget-link").hidden, true);
 });
 
 for (const [lang, title, label, error] of [

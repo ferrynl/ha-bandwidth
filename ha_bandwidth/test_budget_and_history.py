@@ -152,7 +152,8 @@ class BudgetStatusTests(DatabaseCase):
         self.add("2026-11-10T10", 4_000_000_000, kind="host")  # Andere bron.
         settings = {"data_budget_gb": 10, "data_budget_source": "modem", "upstream_modem_name": "Zyxel"}
         with patch.dict(monitor.SETTINGS, settings, clear=True):
-            status = monitor.budget_status(datetime(2026, 11, 22, 10, tzinfo=ZONE))
+            status = monitor.budget_status(datetime(2026, 11, 22, 10, tzinfo=ZONE), include_daily=True)
+        self.assertEqual(status["daily"], [{"day": "2026-11-03", "rx": 2_000_000_000, "tx": 1_000_000_000}])
         self.assertEqual((status["used"], status["percent"], status["state"]), (3_000_000_000, 30.0, "ok"))
         self.assertEqual((status["source_label"], status["measured"]), ("Zyxel", True))
 

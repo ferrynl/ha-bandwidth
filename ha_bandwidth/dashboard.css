@@ -370,3 +370,6 @@ body[data-dashboard-card] .overview-heading{display:none}
 .health-device-picker{display:flex;align-items:center;gap:.55rem;margin-inline-start:auto}
 #modem-health-overview article{display:grid;gap:.4rem}
 #modem-health-overview strong{font-size:clamp(1.15rem,2vw,1.55rem)}
+
+#budget-summary{margin-block:1rem}
+#budget-details .stability-charts{max-width:56rem}

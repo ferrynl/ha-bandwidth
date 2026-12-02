@@ -51,7 +51,7 @@ const path = require('node:path');
     assert(total.width > download.width * 2);
    }
    if(width<1000) await page.locator('.mobile-navigation button').last().click();
-   const nav = page.locator('.source-navigation button');
+   const nav = page.locator('.source-navigation button:not([hidden])');
    assert.equal(await nav.count(),8);
    assert.equal(await page.locator('[data-kind="host"]').count(),1);
    for (const button of await nav.all()) {

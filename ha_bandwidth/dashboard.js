@@ -286,6 +286,15 @@ const translations = new Map([
   ["Onbekend",["Unknown","Desconocido","Unbekannt"]],
   ["Bekabeld",["Wired","Cableado","Kabelgebunden"]],
   ["Databudget",["Data budget","Presupuesto de datos","Datenbudget"]],
+  ["Databudget ophalen mislukt.",["Could not load the data budget.","No se pudo cargar el presupuesto de datos.","Das Datenbudget konnte nicht geladen werden."]],
+  ["Bundellimiet",["Plan limit","Límite del plan","Tariflimit"]],
+  ["Resterend",["Remaining","Restante","Verbleibend"]],
+  ["Waarschuwingsgrens",["Warning threshold","Umbral de aviso","Warnschwelle"]],
+  ["Gemeten verkeer",["Measured traffic","Tráfico medido","Gemessener Verkehr"]],
+  ["Correctie",["Adjustment","Corrección","Korrektur"]],
+  ["Download in deze cyclus",["Download this cycle","Descarga del ciclo","Download in diesem Zeitraum"]],
+  ["Upload in deze cyclus",["Upload this cycle","Subida del ciclo","Upload in diesem Zeitraum"]],
+  ["Dagverbruik deze cyclus",["Daily usage this cycle","Uso diario del ciclo","Tagesverbrauch in diesem Zeitraum"]],
   ["Binnen budget",["Within budget","Dentro del presupuesto","Im Budget"]],
   ["Bijna op",["Almost used up","Casi agotado","Fast aufgebraucht"]],
   ["Budget overschreden",["Budget exceeded","Presupuesto superado","Budget überschritten"]],
@@ -445,8 +454,8 @@ const embeddedCards = new Set(["history", "ranking", "destinations", "app-detail
 const embeddedCard = pageUrl.searchParams.get("card");
 const embeddedKind = pageUrl.searchParams.get("kind");
 if (embeddedCards.has(embeddedCard)) document.body.dataset.dashboardCard = embeddedCard;
-let kind = embeddedCard === "live" ? "live" : embeddedKind;
-if (!Object.hasOwn(views, kind) && !["backup", "live", "stability", "health"].includes(kind)) kind = "host";
+let kind = ["live", "budget"].includes(embeddedCard) ? embeddedCard : embeddedKind;
+if (!Object.hasOwn(views, kind) && !["backup", "live", "stability", "health", "budget"].includes(kind)) kind = "host";
 const livePanel = el("live-panel");
 for (const button of document.querySelectorAll("[data-kind]")) {
   button.setAttribute("aria-pressed", String(button.dataset.kind === kind));
@@ -1116,13 +1125,15 @@ const budgetStates = {ok: "Binnen budget", warning: "Bijna op", exceeded: "Budge
 
 async function loadBudget() {
   const panel = el("budget");
-  // Andere kaartdelen tonen het budget niet, dus daar is ophalen overbodig.
-  if (embeddedCard && embeddedCard !== "budget") return;
+  if (kind !== "budget") return;
+  const current = request;
   try {
-    const response = await fetch("./api/budget");
+    const response = await fetch(embeddedCard ? "./api/budget" : "./api/budget?details=1");
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
+    if (current !== request || kind !== "budget") return;
     if (!data.enabled) {
+      el("budget-details").hidden = true;
       // In een eigen kaart is een lege plek verwarrend; leg daar uit hoe je het budget aanzet.
       panel.hidden = embeddedCard !== "budget";
       panel.dataset.state = "off";
@@ -1151,10 +1162,56 @@ async function loadBudget() {
       : data.projected === null ? ""
       : t("Verwachting einde cyclus: {projected} ({percent}%)",
           {projected: bytes(data.projected), percent: format.format(data.projected_percent)});
+    if (!embeddedCard) renderBudgetDetails(data);
     panel.hidden = false;
   } catch {
-    panel.hidden = true;
+    if (current !== request || kind !== "budget") return;
+    panel.hidden = false;
+    panel.dataset.state = "off";
+    el("budget-title").textContent = t("Databudget");
+    el("budget-state").textContent = "";
+    el("budget-progress").hidden = true;
+    el("budget-details").hidden = true;
+    el("budget-used").textContent = t("Databudget ophalen mislukt.");
+    for (const id of ["budget-cycle", "budget-projection", "budget-note"]) el(id).textContent = "";
   }
+}
+
+function renderBudgetDetails(data) {
+  const daily = data.daily ?? [];
+  const rx = daily.reduce((total, row) => total + row.rx, 0);
+  const tx = daily.reduce((total, row) => total + row.tx, 0);
+  const summary = [
+    ["Bron", data.source_label], ["Bundellimiet", bytes(data.limit)],
+    ["Resterend", bytes(data.remaining)], ["Waarschuwingsgrens", percent(data.warn_percent)],
+    ["Gemeten verkeer", bytes(data.counted)], ["Correctie", data.offset ? signedAmount(data.offset) : bytes(0)],
+    ["Download in deze cyclus", daily.length ? bytes(rx) : "—"],
+    ["Upload in deze cyclus", daily.length ? bytes(tx) : "—"],
+  ];
+  el("budget-summary").replaceChildren(...summary.flatMap(([label, value]) => {
+    const term = document.createElement("dt");
+    term.textContent = t(label);
+    const definition = document.createElement("dd");
+    definition.textContent = value;
+    return [term, definition];
+  }));
+  const dateLabel = day => dateFormat.format(new Date(day));
+  el("budget-daily-rows").replaceChildren(...(daily.length ? [...daily].reverse().map(row =>
+    diagnosticRow([dateLabel(row.day), bytes(row.rx), bytes(row.tx), bytes(row.rx + row.tx)]))
+    : [diagnosticRow([t("Nog geen metingen in deze periode."), "—", "—", "—"])]));
+  const measured = new Map(daily.map(row => [row.day, row]));
+  const days = [];
+  if (daily.length) {
+    for (let day = new Date(data.cycle_start); day <= new Date(daily.at(-1).day) && days.length < 32;
+      day.setUTCDate(day.getUTCDate() + 1)) {
+      days.push(day.toISOString().slice(0, 10));
+    }
+  }
+  const lines = [["traffic_down", "rx"], ["traffic_up", "tx"]].map(([id, field]) =>
+    ({id, values: days.map(day => measured.get(day)?.[field] ?? null)}));
+  stabilityChart("budget-daily", "Dagverbruik deze cyclus", lines, days.map(dateLabel),
+    value => Number.isFinite(value) ? bytes(value) : "—", chartPeak(lines));
+  el("budget-details").hidden = false;
 }
 
 function trafficSparkline(id, buckets, field, color, label) {
@@ -1445,7 +1502,7 @@ function stabilityChart(id, heading, series, labels, unit, scale, timeline, mini
   const available = series.filter(line => line.values.some(Number.isFinite));
   chartModels.delete(id);
   if (!available.length) {
-    container.textContent = t(id.startsWith("health-") ? "Geen metingen voor deze periode." : "Start een nieuwe test voor de pinggrafiek.");
+    container.textContent = t((id.startsWith("health-") || id === "budget-daily") ? "Geen metingen voor deze periode." : "Start een nieuwe test voor de pinggrafiek.");
     return;
   }
   const healthChart = id.startsWith("health-");
@@ -2357,8 +2414,14 @@ async function load() {
   stabilityPanel.hidden = !stability;
   const health = kind === "health";
   healthPanel.hidden = !health;
-  el("measurement-panel").hidden = backup || live || stability || health;
-  el("status").hidden = live || stability || health;
+  const budget = kind === "budget";
+  el("measurement-panel").hidden = backup || live || stability || health || budget;
+  if (!budget) el("budget").hidden = true;
+  el("status").hidden = live || stability || health || budget;
+  if (budget) {
+    await loadBudget();
+    return;
+  }
   if (health) {
     await loadRouterHealth();
     return;
@@ -2375,7 +2438,6 @@ async function load() {
     await backupStatus();
     return;
   }
-  loadBudget();
   const params = new URLSearchParams({kind, period, source});
   if (el("date").value) params.set("date", el("date").value);
   // Los op tegen het adres van de app, niet tegen de pagina: in een Home Assistant-kaart zijn die verschillend.
@@ -2659,10 +2721,14 @@ el("hourly-form").addEventListener("submit", async event => {
 });
 loadHourly();
 
-const budgetConfig = {state: null};
-
 function showBudgetConfig(state) {
-  budgetConfig.state = state;
+  el("budget-link").hidden = !(state.limit_gb > 0);
+  if (!(state.limit_gb > 0) && kind === "budget" && !embeddedCard) {
+    kind = "host";
+    el("budget-link").setAttribute("aria-pressed", "false");
+    dashboardLink.setAttribute("aria-pressed", "true");
+    refresh();
+  }
   el("budget-limit").value = String(state.limit_gb);
   el("budget-source").value = state.source;
   el("budget-reset-day").value = String(state.reset_day);
@@ -2966,7 +3032,7 @@ if (!embeddedCard && !shared && document.defaultView) {
   });
   mobile.addEventListener("click",()=>{more.setAttribute("aria-expanded",String(root.classList.contains("mobile-menu-open")));syncNav();});
   syncNav();
-  const iconNames={host:"dashboard",app:"apps",peer:"world",device:"devices",compare:"arrows-exchange",live:"activity",stability:"network",health:"activity",backup:"database"};
+  const iconNames={host:"dashboard",app:"apps",peer:"world",device:"devices",compare:"arrows-exchange",live:"activity",stability:"network",health:"activity",budget:"database",backup:"database"};
   fetch("./tabler-icons.json").then(response=>{if(!response.ok)throw Error("Icons unavailable");return response.json();}).then(icons=>{
     const add=(button,name)=>{
       if(!icons[name])return;
