@@ -135,22 +135,22 @@ class OpenWrt:
 
         radios = optional("network.wireless", "status", {})
         interfaces = {}
-        for radio in radios.values():
+        for radio_name, radio in radios.items():
             for interface in radio.get("interfaces", []):
                 config = interface.get("config") or {}
                 name = interface.get("ifname")
-                if name and INTERFACE.fullmatch(name) and config.get("mode") in (None, "ap"):
-                    interfaces[name] = (config.get("ssid"), (radio.get("config") or {}).get("band"))
+                if name and INTERFACE.fullmatch(name) and config.get("mode") in (None, "ap", "mesh"):
+                    interfaces[name] = (config.get("ssid"), (radio.get("config") or {}).get("band"), radio_name)
         for name in set((bridge_ports or {}).values()):
             if re.fullmatch(r"(?:wl|wlan|phy)[a-zA-Z0-9_-]*-(?:ap|mesh)[0-9]+", name):
-                interfaces.setdefault(name, (None, None))
+                interfaces.setdefault(name, (None, None, None))
         for name in optional("iwinfo", "devices", {}).get("devices", []):
             if isinstance(name, str) and INTERFACE.fullmatch(name):
-                interfaces.setdefault(name, (None, None))
+                interfaces.setdefault(name, (None, None, None))
 
         bridge_ports = bridge_ports or {}
         links, direct = {}, {}
-        for name, (ssid, band) in interfaces.items():
+        for name, (ssid, band, radio_name) in interfaces.items():
             params = {"device": name}
             info = optional("iwinfo", "info", params)
             mode = info.get("mode")
@@ -170,7 +170,7 @@ class OpenWrt:
             ssid = info.get("ssid") or ssid or ""
             if mesh:
                 label = "Via mesh"
-            details = {"connection": label, "ssid": ssid, "port": name}
+            details = {"connection": label, "ssid": ssid, "port": name, "radio_name": radio_name, "band": band}
             for mac, port in bridge_ports.items():
                 if port == name:
                     links[mac] = details

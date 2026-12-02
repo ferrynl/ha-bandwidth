@@ -17,7 +17,10 @@ test("router health shows diagnostics, charts, missing data and period selection
         wifi_signal_count: 21, conntrack_count: 1580, conntrack_max: 2000, conntrack_pct: 79,
         nlbwmon_running: true, board: {model: "Redmi AX6S"}, database_directory: "/etc/nlbwmon-data",
         storage_pct: 4, storage_available_bytes: 76 * 1048576, storage_total_bytes: 80 * 1048576,
-        storage_used_bytes: 3 * 1048576, database_bytes: 8291, periods: ["2026-12-01"], load: [1.01]},
+        storage_used_bytes: 3 * 1048576, memory: {available: 32 * 1048576},
+        log_events: {memory: 1}, log_gap: true, connectivity: {dns: false, router_ping: true, router_ping_ms: 2},
+        conntrack_changes: {drop: 2}, wifi_groups: [{name: "radio0", band: "2g", clients: 4, weak: 1, signals: 4, moves: 0}],
+        database_bytes: 8291, periods: ["2026-12-01"], load: [1.01]},
     ]};
   });
 
@@ -32,6 +35,11 @@ test("router health shows diagnostics, charts, missing data and period selection
   assert.match(get("health-overview").textContent, /76 MiB vrij van 80 MiB/);
   assert.match(get("health-storage-change").textContent, /-2 MiB vrije ruimte over 2 min/);
   assert.ok(get("health-storage").querySelector("svg"));
+  assert.ok(get("health-memory").querySelector("svg"));
+  assert.ok(get("health-latency").querySelector("svg"));
+  assert.ok(get("health-conntrack").querySelector("svg"));
+  assert.match(get("health-events").textContent, /Geheugentekort.*Mogelijk gat/);
+  assert.match(get("health-wifi-groups").textContent, /radio0.*2,4 GHz/);
   assert.ok(get("health-database").querySelector("svg"));
   window.document.querySelector('[data-expand-chart="health-resources"]').click();
   assert.equal(get("stability-chart-dialog").open, true);
