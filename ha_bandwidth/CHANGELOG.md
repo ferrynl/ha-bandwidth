@@ -1,3 +1,8 @@
+## 0.26.1
+
+- Herstel de Dashboard-navigatie en verwijder de dubbele knop Server.
+- Toon ping-, DNS- en TCP-tijden in milliseconden onder OpenWrt-gezondheid.
+
 ## 0.26.0
 
 - Voeg optionele IP-verkeersmeting voor HA-Bandwidth zelf toe via cgroup v2 en eBPF. Zet `track_self_traffic` aan om de teller te testen.
