@@ -205,6 +205,18 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
     result["conntrack_stats"] = conntrack_stats(file_data("conntrack_stats", "/proc/net/stat/nf_conntrack"))
     result["netlink_sockets"] = netfilter_socket_drops(file_data("netlink_stats", "/proc/net/netlink"))
     result["router_tcp"] = tcp_counters(file_data("tcp_stats", "/proc/net/snmp"))
+    wan = read("wan_status", "network.interface.wan", "status", {})
+    if isinstance(wan.get("up"), bool):
+        result["wan_up"] = wan["up"]
+    device = wan.get("l3_device") or wan.get("device")
+    if isinstance(device, str) and device:
+        link = read("wan_device", "network.device", "status", {"name": device})
+        stats = link.get("statistics")
+        if isinstance(stats, dict):
+            result["wan_counters"] = {key: stats[key] for key in
+                                      ("rx_errors", "tx_errors", "rx_dropped", "tx_dropped")
+                                      if type(stats.get(key)) is int}
+            result["wan_device"] = device
 
     if wifi and wifi.get("updated") and wifi.get("devices") is not None:
         age = result["timestamp"] - datetime.fromisoformat(wifi["updated"]).timestamp()
@@ -260,6 +272,18 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
     if isinstance(directory, str) and directory.startswith("/"):
         result["database_directory"] = directory
         result["storage_temporary"] = directory.startswith(("/var/", "/tmp/")) or directory in ("/var", "/tmp")
+        mounts = file_data("mounts", "/proc/mounts")
+        candidates = []
+        for line in mounts.splitlines():
+            parts = line.split()
+            if len(parts) >= 3:
+                mount = parts[1].rstrip("/") or "/"
+                if mount == "/" or directory == mount or directory.startswith(mount + "/"):
+                    candidates.append((len(mount), parts[2]))
+        if candidates:
+            filesystem = max(candidates)[1]
+            result["database_filesystem"] = filesystem
+            result["storage_temporary"] = filesystem in ("tmpfs", "ramfs")
         if directory in ("/etc/nlbwmon-data", "/var/lib/nlbwmon"):
             entries = read("database", "file", "list", {"path": directory}).get("entries")
             if isinstance(entries, list):
@@ -304,7 +328,7 @@ def monitor(database, settings, wifi_status):
                 cursor = saved[-50:]
     next_diagnostics = 0
     keys = ("board", "periods", "netlink_buffer", "database_directory", "storage_temporary",
-            "database_bytes")
+            "database_bytes", "database_filesystem")
     while True:
         started = time.monotonic()
         try:
@@ -323,6 +347,11 @@ def monitor(database, settings, wifi_status):
                     key: total - last for key, total in value.get("router_tcp", {}).items()
                     if (last := previous.get("router_tcp", {}).get(key)) is not None and total >= last
                 }
+                if value.get("wan_device") == previous.get("wan_device"):
+                    value["wan_changes"] = {
+                        key: total - last for key, total in value.get("wan_counters", {}).items()
+                        if (last := previous.get("wan_counters", {}).get(key)) is not None and total >= last
+                    }
                 previous_sockets = previous.get("netlink_sockets", {})
                 drops = [total - previous_sockets[inode] for inode, total in value.get("netlink_sockets", {}).items()
                          if inode in previous_sockets and total >= previous_sockets[inode]]
@@ -334,7 +363,7 @@ def monitor(database, settings, wifi_status):
                 details = {key: value[key] for key in keys if key in value}
                 details["diagnostics_at"] = value["timestamp"]
                 details["diagnostics_errors"] = {key: error for key, error in value["errors"].items()
-                                                 if key in ("board", "periods", "database")}
+                                                 if key in ("board", "periods", "database", "mounts")}
                 next_diagnostics = started + 300
             value.update(details)
             value.pop("cpu_ticks", None)

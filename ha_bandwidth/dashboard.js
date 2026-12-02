@@ -2094,6 +2094,11 @@ function renderRouterHealth(samples) {
     }),
     ["Wifi- en mesh-apparaten", count(latest.wifi_clients), latest.wifi_weak ? "warning" : "",
       Number.isFinite(latest.wifi_weak) ? count(latest.wifi_weak) + " / " + count(latest.wifi_signal_count) + " " + t("met signaal van −75 dBm of zwakker") : ""],
+    ["WAN", state(latest.wan_up, "Beschikbaar", "Mislukt"), latest.wan_up === false ? "danger" : "", latest.wan_device],
+    ["WAN RX errors", count(latest.wan_changes?.rx_errors), latest.wan_changes?.rx_errors > 0 ? "warning" : ""],
+    ["WAN TX errors", count(latest.wan_changes?.tx_errors), latest.wan_changes?.tx_errors > 0 ? "warning" : ""],
+    ["WAN RX drops", count(latest.wan_changes?.rx_dropped), ""],
+    ["WAN TX drops", count(latest.wan_changes?.tx_dropped), ""],
     ["Router TCP retransmissions", count(latest.router_tcp_changes?.RetransSegs), "", "Router-local TCP only"],
     ["Router TCP resets", count(latest.router_tcp_changes?.EstabResets), "", "Router-local TCP only"],
     ["nlbwmon", state(latest.nlbwmon_running, "Actief", "Gestopt"), latest.nlbwmon_running === false ? "danger" : "",
@@ -2129,6 +2134,8 @@ function renderRouterHealth(samples) {
       entries.push({timestamp: previous.timestamp + 60});
       events.push([row.timestamp, "Meetgat", "warning"]);
     }
+    if (row.wan_up === false && previous?.wan_up !== false) events.push([row.timestamp, "WAN unavailable", "danger"]);
+    if (row.wan_up === true && previous?.wan_up === false) events.push([row.timestamp, "WAN restored", "warning"]);
     if (row.log_gap) events.push([row.timestamp, "Mogelijk gat in routerlogs", "warning"]);
     if (row.errors?.log && !previous?.errors?.log) {
       events.push([row.timestamp, "Routerlog kon niet worden uitgelezen", "warning"]);
@@ -2210,6 +2217,7 @@ function renderRouterHealth(samples) {
     ["Uptime", Number.isFinite(latest.uptime) ? count(Math.floor(latest.uptime / 60)) + " min" : null],
     ["Netlinkbuffer", Number.isFinite(latest.netlink_buffer) ? bytes(latest.netlink_buffer) : null],
     ["Databasemap", latest.database_directory],
+    ["Filesystem", latest.database_filesystem],
     ["Opslag", state(latest.storage_temporary, "Tijdelijk pad", "Controleer of de map op blijvende opslag staat")],
     ["Databasegrootte", Number.isFinite(latest.database_bytes) ? bytes(latest.database_bytes) : null],
     ["Meetperiodes", Array.isArray(latest.periods) ? latest.periods.join(", ") : null],
