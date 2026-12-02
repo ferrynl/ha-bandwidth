@@ -2037,6 +2037,8 @@ const connectivityChecks = [
   ["router_ping", "Routerping", "Router reageert niet op ping", "router_ping_ms"],
   ["internet_tcp", "Internet (TCP 443)", "Internetdoelen niet bereikbaar via TCP 443", "internet_tcp_ms"],
   ["dns", "Systeem-DNS", "Systeem-DNS geeft geen antwoord", "dns_ms"],
+  ["graph_https", "Microsoft Graph HTTPS", "Microsoft Graph HTTPS unavailable", "graph_https_ms"],
+  ["onedrive_https", "OneDrive HTTPS", "OneDrive HTTPS unavailable", "onedrive_https_ms"],
 ];
 const routerLogLabels = {
   memory: "Geheugentekort (OOM)", nlbwmon: "nlbwmon-fout", conntrack: "Conntrack-fout",

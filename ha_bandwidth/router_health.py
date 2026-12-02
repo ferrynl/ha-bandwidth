@@ -284,7 +284,7 @@ def history(db, hours=24):
 def monitor(database, settings, wifi_status):
     router = OpenWrt(settings)
     previous, details = {}, {}
-    pool = ThreadPoolExecutor(max_workers=5)
+    pool = ThreadPoolExecutor(max_workers=7)
     cursor = []
     with closing(database()) as db:
         row = db.execute("SELECT payload FROM router_health ORDER BY timestamp DESC LIMIT 1").fetchone()

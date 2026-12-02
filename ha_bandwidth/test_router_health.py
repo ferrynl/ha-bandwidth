@@ -65,6 +65,7 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(value["periods"], ["2026-12-01"])
         self.assertEqual(value["log_matches"], 1)
         self.assertEqual(value["log_events"], {"nlbwmon": 1})
+        self.assertEqual(value["log_details"], [{"category": "nlbwmon", "message": "daemon.err nlbwmon: netlink buffer error"}])
         self.assertEqual(value["wifi_groups"][0]["weak"], 1)
         self.assertEqual(value["conntrack_stats"], {"insert_failed": 3, "drop": 17, "early_drop": 2})
         self.assertEqual(value["netlink_sockets"], {"120": 4})
@@ -94,6 +95,7 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(value["memory_pct"], 90)
         self.assertIsNone(value["conntrack_pct"])
         self.assertIn("conntrack_count", value["errors"])
+        self.assertIn("file.read", value["errors"]["conntrack_count"])
 
     def test_expired_session_is_renewed(self):
         router = Router()
