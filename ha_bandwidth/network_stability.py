@@ -192,11 +192,38 @@ def probe_dns(name):
         return None
 
 
+HTTPS_PROBE = """
+import http.client
+import sys
+import time
+started = time.monotonic()
+connection = http.client.HTTPSConnection(sys.argv[1], timeout=3)
+try:
+    connection.request("HEAD", "/")
+    response = connection.getresponse()
+    print(response.status, round((time.monotonic() - started) * 1000, 2))
+finally:
+    connection.close()
+"""
+
+
+def measure_https(host):
+    try:
+        result = subprocess.run([sys.executable, "-c", HTTPS_PROBE, host],
+                                capture_output=True, text=True, timeout=6, check=True)
+        status, elapsed = result.stdout.split()
+        return {"status": int(status), "ms": float(elapsed)}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
 def health_connectivity(openwrt_url, pool):
     address = router_target(openwrt_url)
     router = pool.submit(measure_ping, address, 1) if address else None
     internet = {name: pool.submit(measure_tcp_ms, address) for name, address in INTERNET.items()}
     dns = pool.submit(probe_dns, DNS_NAMES[0])
+    microsoft = {name: pool.submit(measure_https, host) for name, host in
+                 (("graph", "graph.microsoft.com"), ("onedrive", "onedrive.live.com"))}
     ping = router.result() if router else None
     dns_ms = dns.result()
     times = {name: probe.result() for name, probe in internet.items()}
@@ -205,7 +232,10 @@ def health_connectivity(openwrt_url, pool):
     return {"router_ping": None if ping is None else ping["received"] > 0,
             "router_ping_ms": None if ping is None else ping["avg_ms"],
             "internet_tcp": fastest is not None, "internet_tcp_ms": times.get(fastest),
-            "internet_target": fastest, "dns": dns_ms is not None, "dns_ms": dns_ms}
+            "internet_target": fastest, "dns": dns_ms is not None, "dns_ms": dns_ms,
+            **{name + "_https_ms": result["ms"] if result else None for name, future in microsoft.items()
+               for result in [future.result()]},
+            **{name + "_https": future.result() is not None for name, future in microsoft.items()}}
 
 
 def measure_dns(count):
@@ -304,6 +334,37 @@ def run_measurement(openwrt_url, seconds, profile="", ipv4=None, interval=1):
     return {"targets": targets, "dns": dns, "nextdns": protocols, "advice": advice, "sample_interval": interval}
 
 
+def passive_incidents(entry, history):
+    traffic = entry.get("traffic") or {}
+    if traffic.get("kind") not in ("openwrt", "modem"):
+        return []
+    def rate(record):
+        data = record.get("traffic") or {}
+        if data.get("kind") != traffic.get("kind"):
+            return None
+        values = [data.get("rx_bps"), data.get("tx_bps")]
+        return max(values) if all(isinstance(v, (int, float)) for v in values) else None
+
+    current = rate(entry)
+    if current is None or current < 10_000_000:
+        return []
+    quiet = [row for row in history if (speed := rate(row)) is not None and speed < 1_000_000]
+    if len(quiet) < 3:
+        return []
+    targets = entry.get("targets", {})
+    local = targets.get("router", {}).get("p95_ms")
+    if local is None or local > 30:
+        return []
+    elevated = 0
+    for name in INTERNET:
+        value = targets.get(name, {}).get("p95_ms")
+        baseline = [row.get("targets", {}).get(name, {}).get("p95_ms") for row in quiet]
+        baseline = [v for v in baseline if isinstance(v, (int, float))]
+        if value is not None and len(baseline) >= 3 and value >= min(baseline) + 40:
+            elevated += 1
+    return ["possible_bufferbloat"] if elevated == len(INTERNET) else []
+
+
 class NetworkStability:
     def __init__(self, path):
         self.path = path
@@ -378,6 +439,9 @@ class NetworkStability:
                                              if target["ping"]}, "advice": result["advice"], "traffic": traffic()}
                 cutoff = (datetime.now(UTC) - timedelta(days=1)).isoformat()
                 with self.lock:
+                    incidents = passive_incidents(entry, self.background)
+                    if incidents:
+                        entry["advice"] = [code for code in entry["advice"] if code != "stable"] + incidents
                     records = [entry, *[item for item in self.background if item.get("started_at", "") >= cutoff]][:BACKGROUND_LIMIT]
                     self.write_history(self.background_path, records)
                     self.background = records

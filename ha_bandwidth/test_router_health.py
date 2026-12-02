@@ -19,6 +19,10 @@ class Router:
         if (obj, method) == ("system", "info"):
             return {"uptime": 123, "load": [65536, 0, 0], "memory": {"total": 100, "available": 10},
                     "root": {"total": 82000, "free": 81628, "avail": 77528}}
+        if (obj, method) == ("network.interface.wan", "status"):
+            return {"up": True, "device": "wan"}
+        if (obj, method) == ("network.device", "status"):
+            return {"statistics": {"rx_errors": 3, "tx_errors": 2}}
         if (obj, method) == ("service", "list"):
             return {"nlbwmon": {"instances": {"instance1": {
                 "running": True, "command": ["/usr/sbin/nlbwmon", "-o", "/etc/nlbwmon-data", "-b", "524288"],
@@ -34,6 +38,8 @@ class Router:
                              "/proc/sys/net/netfilter/nf_conntrack_count": "80\n",
                              "/proc/sys/net/netfilter/nf_conntrack_max": "100\n",
                              "/proc/net/stat/nf_conntrack": "entries insert_failed drop early_drop\n0 1 4 2\n0 2 d 0",
+                             "/proc/mounts": "overlay / overlay rw 0 0\ntmpfs /tmp tmpfs rw 0 0",
+                             "/proc/net/snmp": "Tcp: OutSegs RetransSegs EstabResets\nTcp: 100 5 2",
                              "/proc/net/netlink": "sk Eth Pid Groups Rmem Wmem Dump Locks Drops Inode\n"
                              "0 12 3 0 0 0 0 0 4 120\n0 0 4 0 0 0 0 0 8 121"}[params["path"]]}
         return {}
@@ -60,14 +66,19 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(value["wifi_weak"], 1)
         self.assertTrue(value["nlbwmon_running"])
         self.assertFalse(value["storage_temporary"])
+        self.assertEqual(value["database_filesystem"], "overlay")
+        self.assertTrue(value["wan_up"])
+        self.assertEqual(value["wan_counters"], {"rx_errors": 3, "tx_errors": 2})
         self.assertEqual(value["database_bytes"], 8291)
         self.assertEqual(value["netlink_buffer"], 524288)
         self.assertEqual(value["periods"], ["2026-12-01"])
         self.assertEqual(value["log_matches"], 1)
         self.assertEqual(value["log_events"], {"nlbwmon": 1})
+        self.assertEqual(value["log_details"], [{"category": "nlbwmon", "message": "daemon.err nlbwmon: netlink buffer error"}])
         self.assertEqual(value["wifi_groups"][0]["weak"], 1)
         self.assertEqual(value["conntrack_stats"], {"insert_failed": 3, "drop": 17, "early_drop": 2})
         self.assertEqual(value["netlink_sockets"], {"120": 4})
+        self.assertEqual(value["router_tcp"], {"OutSegs": 100, "RetransSegs": 5, "EstabResets": 2})
         self.assertNotIn("private log", str(value))
 
     def test_log_window_deduplicates_and_marks_lost_overlap(self):
@@ -94,6 +105,7 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(value["memory_pct"], 90)
         self.assertIsNone(value["conntrack_pct"])
         self.assertIn("conntrack_count", value["errors"])
+        self.assertIn("file.read", value["errors"]["conntrack_count"])
 
     def test_expired_session_is_renewed(self):
         router = Router()

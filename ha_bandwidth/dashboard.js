@@ -3,6 +3,20 @@ export function mountDashboard(document, fetch, pageUrl, shared) {
 const locales = {nl: "nl-NL", en: "en-GB", es: "es-ES", de: "de-DE"};
 const translationColumn = {en: 0, es: 1, de: 2};
 const translations = new Map([
+  ["Mogelijke bufferbloat: internetlatentie stijgt tijdens dataverkeer; dit is geen bewijs van verzadiging.",["Possible bufferbloat: internet latency rises during traffic; this does not prove saturation.","Posible bufferbloat: aumenta la latencia durante el tráfico; no demuestra saturación.","Möglicher Bufferbloat: Internetlatenz steigt bei Datenverkehr; kein Nachweis einer Auslastung."]],
+  ["Routerlog",["Router log","Registro del router","Routerprotokoll"]],
+  ["Microsoft Graph HTTPS unavailable",["Microsoft Graph HTTPS unavailable","Microsoft Graph HTTPS no disponible","Microsoft Graph HTTPS nicht erreichbar"]],
+  ["OneDrive HTTPS unavailable",["OneDrive HTTPS unavailable","OneDrive HTTPS no disponible","OneDrive HTTPS nicht erreichbar"]],
+  ["Router TCP retransmissions",["Router TCP retransmissions","Retransmisiones TCP del router","TCP-Neuübertragungen des Routers"]],
+  ["Router TCP resets",["Router TCP resets","Reinicios TCP del router","TCP-Resets des Routers"]],
+  ["Router-local TCP only",["Router-local TCP only","Solo TCP local del router","Nur routerlokales TCP"]],
+  ["WAN RX errors",["WAN RX errors","Errores WAN RX","WAN-RX-Fehler"]],
+  ["WAN TX errors",["WAN TX errors","Errores WAN TX","WAN-TX-Fehler"]],
+  ["WAN RX drops",["WAN RX drops","Descartes WAN RX","WAN-RX-Verwerfungen"]],
+  ["WAN TX drops",["WAN TX drops","Descartes WAN TX","WAN-TX-Verwerfungen"]],
+  ["WAN unavailable",["WAN unavailable","WAN no disponible","WAN nicht verfügbar"]],
+  ["WAN restored",["WAN restored","WAN restaurada","WAN wiederhergestellt"]],
+  ["Filesystem",["Filesystem","Sistema de archivos","Dateisystem"]],
   ["Achtergrondmetingen lopen ook als dit tabblad gesloten is.",["Background measurements continue when this tab is closed.","Las mediciones continúan con esta pestaña cerrada.","Hintergrundmessungen laufen auch bei geschlossenem Tab."]],
   ["Latentie onder belasting · ca. 30 seconden",["Loaded latency · about 30 seconds","Latencia bajo carga · unos 30 segundos","Latenz unter Last · ca. 30 Sekunden"]],
   ["Deze handmatige test verstuurt maximaal 32 MiB en haalt maximaal 64 MiB op bij Cloudflare.",["This manual test sends up to 32 MiB and downloads up to 64 MiB from Cloudflare.","Esta prueba manual envía hasta 32 MiB y descarga hasta 64 MiB de Cloudflare.","Der manuelle Test sendet bis zu 32 MiB und lädt bis zu 64 MiB von Cloudflare."]],
@@ -1392,6 +1406,7 @@ const stabilityStatus = el("stability-status");
 const stabilityStart = el("stability-start");
 const stabilityTime = new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeStyle: "medium"});
 const stabilityAdvice = {
+  possible_bufferbloat: "Mogelijke bufferbloat: internetlatentie stijgt tijdens dataverkeer; dit is geen bewijs van verzadiging.",
   nextdns_system: "NextDNS via HTTPS werkt rechtstreeks, terwijl DNS via Home Assistant hapert. Controleer of OpenWrt of AdGuard Home het juiste NextDNS-profiel doorgeeft.",
   nextdns_doh: "De DNS van Home Assistant reageerde, maar de rechtstreekse NextDNS-test via HTTPS mislukte. Controleer het profiel-ID en toegang tot dns.nextdns.io op poort 443.",
   nextdns_dot: "NextDNS via HTTPS werkt, terwijl TLS hapert. Gebruik je DNS-over-TLS, controleer dan poort 853 en je OpenWrt- of firewallregels.",
@@ -2037,6 +2052,8 @@ const connectivityChecks = [
   ["router_ping", "Routerping", "Router reageert niet op ping", "router_ping_ms"],
   ["internet_tcp", "Internet (TCP 443)", "Internetdoelen niet bereikbaar via TCP 443", "internet_tcp_ms"],
   ["dns", "Systeem-DNS", "Systeem-DNS geeft geen antwoord", "dns_ms"],
+  ["graph_https", "Microsoft Graph HTTPS", "Microsoft Graph HTTPS unavailable", "graph_https_ms"],
+  ["onedrive_https", "OneDrive HTTPS", "OneDrive HTTPS unavailable", "onedrive_https_ms"],
 ];
 const routerLogLabels = {
   memory: "Geheugentekort (OOM)", nlbwmon: "nlbwmon-fout", conntrack: "Conntrack-fout",
@@ -2092,6 +2109,13 @@ function renderRouterHealth(samples) {
     }),
     ["Wifi- en mesh-apparaten", count(latest.wifi_clients), latest.wifi_weak ? "warning" : "",
       Number.isFinite(latest.wifi_weak) ? count(latest.wifi_weak) + " / " + count(latest.wifi_signal_count) + " " + t("met signaal van −75 dBm of zwakker") : ""],
+    ["WAN", state(latest.wan_up, "Beschikbaar", "Mislukt"), latest.wan_up === false ? "danger" : "", latest.wan_device],
+    ["WAN RX errors", count(latest.wan_changes?.rx_errors), latest.wan_changes?.rx_errors > 0 ? "warning" : ""],
+    ["WAN TX errors", count(latest.wan_changes?.tx_errors), latest.wan_changes?.tx_errors > 0 ? "warning" : ""],
+    ["WAN RX drops", count(latest.wan_changes?.rx_dropped), ""],
+    ["WAN TX drops", count(latest.wan_changes?.tx_dropped), ""],
+    ["Router TCP retransmissions", count(latest.router_tcp_changes?.RetransSegs), "", "Router-local TCP only"],
+    ["Router TCP resets", count(latest.router_tcp_changes?.EstabResets), "", "Router-local TCP only"],
     ["nlbwmon", state(latest.nlbwmon_running, "Actief", "Gestopt"), latest.nlbwmon_running === false ? "danger" : "",
       latest.nlbwmon_running === false ? "Controleer de service en de logs op je router." : ""],
   ];
@@ -2125,6 +2149,8 @@ function renderRouterHealth(samples) {
       entries.push({timestamp: previous.timestamp + 60});
       events.push([row.timestamp, "Meetgat", "warning"]);
     }
+    if (row.wan_up === false && previous?.wan_up !== false) events.push([row.timestamp, "WAN unavailable", "danger"]);
+    if (row.wan_up === true && previous?.wan_up === false) events.push([row.timestamp, "WAN restored", "warning"]);
     if (row.log_gap) events.push([row.timestamp, "Mogelijk gat in routerlogs", "warning"]);
     if (row.errors?.log && !previous?.errors?.log) {
       events.push([row.timestamp, "Routerlog kon niet worden uitgelezen", "warning"]);
@@ -2206,6 +2232,7 @@ function renderRouterHealth(samples) {
     ["Uptime", Number.isFinite(latest.uptime) ? count(Math.floor(latest.uptime / 60)) + " min" : null],
     ["Netlinkbuffer", Number.isFinite(latest.netlink_buffer) ? bytes(latest.netlink_buffer) : null],
     ["Databasemap", latest.database_directory],
+    ["Filesystem", latest.database_filesystem],
     ["Opslag", state(latest.storage_temporary, "Tijdelijk pad", "Controleer of de map op blijvende opslag staat")],
     ["Databasegrootte", Number.isFinite(latest.database_bytes) ? bytes(latest.database_bytes) : null],
     ["Meetperiodes", Array.isArray(latest.periods) ? latest.periods.join(", ") : null],
@@ -2242,9 +2269,26 @@ function renderRouterHealth(samples) {
     : latest.log_events ? t("Routermeldingen worden getoond op het moment van uitlezen.")
     : t("Wachten op de eerste routerlogmeting.");
   const occurrences = events.slice(-40).reverse().map(([timestamp, name, severity]) =>
-    item(stabilityTime.format(new Date(timestamp * 1000)) + " · " + t(name), severity));
+    {
+      const entry = item(stabilityTime.format(new Date(timestamp * 1000)) + " · " + t(name), severity);
+      const records = samples.find(row => row.timestamp === timestamp)?.log_details;
+      if (Array.isArray(records) && records.length) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = t("Routerlog");
+        details.append(summary);
+        for (const record of records) {
+          const line = document.createElement("div");
+          line.textContent = record.message;
+          line.style.overflowWrap = "anywhere";
+          details.append(line);
+        }
+        entry.append(details);
+      }
+      return entry;
+    });
   el("health-events").replaceChildren(...(occurrences.length ? occurrences : [item(t("Geen afwijkingen gemeten."))]));
-  const errors = [...new Set(Object.values({...latest.diagnostics_errors, ...latest.errors}))];
+  const errors = Object.entries({...latest.diagnostics_errors, ...latest.errors}).map(([key, error]) => `${key}: ${error}`);
   el("health-errors").replaceChildren(...(errors.length ? errors.map(error => item(error)) :
     [item(t("Geen uitleesfouten gemeld."))]));
 }

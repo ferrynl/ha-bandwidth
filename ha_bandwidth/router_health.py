@@ -134,6 +134,15 @@ def netfilter_socket_drops(data):
             and number(row[drops]) is not None and number(row[inode]) not in (None, 0)}
 
 
+def tcp_counters(data):
+    lines = [line.split()[1:] for line in data.splitlines() if line.startswith("Tcp:")]
+    if len(lines) != 2 or len(lines[0]) != len(lines[1]):
+        return {}
+    return {key: value for key, raw in zip(*lines)
+            if key in ("RetransSegs", "OutSegs", "EstabResets", "AttemptFails", "OutRsts")
+            and (value := number(raw)) is not None}
+
+
 def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
     result = {"timestamp": int(time.time()), "reachable": None, "errors": {}}
     try:
@@ -146,11 +155,11 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
             router.login(url)
             info = router.call(url, router.session, "system", "info", {})
     except AccessDenied as exc:
-        result["errors"]["connection"] = str(exc)
+        result["errors"]["connection"] = f"session.login / system.info: {exc}"
         router.session = ""
         return result
     except PROBE_ERRORS as exc:
-        result["errors"]["connection"] = str(exc)
+        result["errors"]["connection"] = f"session.login / system.info: {exc}"
         result["reachable"] = False
         router.session = ""
         return result
@@ -160,7 +169,7 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
         try:
             return router.call(url, router.session, obj, method, params)
         except PROBE_ERRORS as exc:
-            result["errors"][key] = str(exc)
+            result["errors"][key] = f"{obj}.{method} ({key}): {exc}"
             return {}
 
     def file_data(key, path):
@@ -195,6 +204,19 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
 
     result["conntrack_stats"] = conntrack_stats(file_data("conntrack_stats", "/proc/net/stat/nf_conntrack"))
     result["netlink_sockets"] = netfilter_socket_drops(file_data("netlink_stats", "/proc/net/netlink"))
+    result["router_tcp"] = tcp_counters(file_data("tcp_stats", "/proc/net/snmp"))
+    wan = read("wan_status", "network.interface.wan", "status", {})
+    if isinstance(wan.get("up"), bool):
+        result["wan_up"] = wan["up"]
+    device = wan.get("l3_device") or wan.get("device")
+    if isinstance(device, str) and device:
+        link = read("wan_device", "network.device", "status", {"name": device})
+        stats = link.get("statistics")
+        if isinstance(stats, dict):
+            result["wan_counters"] = {key: stats[key] for key in
+                                      ("rx_errors", "tx_errors", "rx_dropped", "tx_dropped")
+                                      if type(stats.get(key)) is int}
+            result["wan_device"] = device
 
     if wifi and wifi.get("updated") and wifi.get("devices") is not None:
         age = result["timestamp"] - datetime.fromisoformat(wifi["updated"]).timestamp()
@@ -218,6 +240,12 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
     if logs.get("code") == 0 and isinstance(logs.get("stdout"), str):
         lines = logs["stdout"].splitlines()[-50:]
         result["log_cursor"], result["log_events"], result["log_gap"] = log_window(lines, list(log_cursor))
+        previous = list(log_cursor)
+        fingerprints = result["log_cursor"]
+        overlap = max((size for size in range(1, min(len(previous), len(fingerprints)) + 1)
+                       if previous[-size:] == fingerprints[:size]), default=0)
+        result["log_details"] = [{"category": router_log_event(line), "message": line[:512]}
+                                 for line in lines[overlap:] if router_log_event(line)]
         result["log_matches"] = sum(router_log_event(line) == "nlbwmon" for line in lines)
     elif "log" not in result["errors"]:
         result["errors"]["log"] = "OpenWrt kon het logboek niet uitlezen."
@@ -234,7 +262,7 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
             raise ValueError("nlbwmon gaf geen lijst met meetperiodes.")
         result["periods"] = [p for p in periods if isinstance(p, str)][:100]
     except PROBE_ERRORS as exc:
-        result["errors"]["periods"] = str(exc)
+        result["errors"]["periods"] = f"nlbwmon periods: {exc}"
 
     command = next((instance.get("command") for instance in instances
                     if isinstance(instance.get("command"), list)), [])
@@ -244,6 +272,18 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
     if isinstance(directory, str) and directory.startswith("/"):
         result["database_directory"] = directory
         result["storage_temporary"] = directory.startswith(("/var/", "/tmp/")) or directory in ("/var", "/tmp")
+        mounts = file_data("mounts", "/proc/mounts")
+        candidates = []
+        for line in mounts.splitlines():
+            parts = line.split()
+            if len(parts) >= 3:
+                mount = parts[1].rstrip("/") or "/"
+                if mount == "/" or directory == mount or directory.startswith(mount + "/"):
+                    candidates.append((len(mount), parts[2]))
+        if candidates:
+            filesystem = max(candidates)[1]
+            result["database_filesystem"] = filesystem
+            result["storage_temporary"] = filesystem in ("tmpfs", "ramfs")
         if directory in ("/etc/nlbwmon-data", "/var/lib/nlbwmon"):
             entries = read("database", "file", "list", {"path": directory}).get("entries")
             if isinstance(entries, list):
@@ -278,7 +318,7 @@ def history(db, hours=24):
 def monitor(database, settings, wifi_status):
     router = OpenWrt(settings)
     previous, details = {}, {}
-    pool = ThreadPoolExecutor(max_workers=5)
+    pool = ThreadPoolExecutor(max_workers=7)
     cursor = []
     with closing(database()) as db:
         row = db.execute("SELECT payload FROM router_health ORDER BY timestamp DESC LIMIT 1").fetchone()
@@ -288,7 +328,7 @@ def monitor(database, settings, wifi_status):
                 cursor = saved[-50:]
     next_diagnostics = 0
     keys = ("board", "periods", "netlink_buffer", "database_directory", "storage_temporary",
-            "database_bytes")
+            "database_bytes", "database_filesystem")
     while True:
         started = time.monotonic()
         try:
@@ -303,6 +343,15 @@ def monitor(database, settings, wifi_status):
                     key: total - last for key, total in value.get("conntrack_stats", {}).items()
                     if (last := previous.get("conntrack_stats", {}).get(key)) is not None and total >= last
                 }
+                value["router_tcp_changes"] = {
+                    key: total - last for key, total in value.get("router_tcp", {}).items()
+                    if (last := previous.get("router_tcp", {}).get(key)) is not None and total >= last
+                }
+                if value.get("wan_device") == previous.get("wan_device"):
+                    value["wan_changes"] = {
+                        key: total - last for key, total in value.get("wan_counters", {}).items()
+                        if (last := previous.get("wan_counters", {}).get(key)) is not None and total >= last
+                    }
                 previous_sockets = previous.get("netlink_sockets", {})
                 drops = [total - previous_sockets[inode] for inode, total in value.get("netlink_sockets", {}).items()
                          if inode in previous_sockets and total >= previous_sockets[inode]]
@@ -314,7 +363,7 @@ def monitor(database, settings, wifi_status):
                 details = {key: value[key] for key in keys if key in value}
                 details["diagnostics_at"] = value["timestamp"]
                 details["diagnostics_errors"] = {key: error for key, error in value["errors"].items()
-                                                 if key in ("board", "periods", "database")}
+                                                 if key in ("board", "periods", "database", "mounts")}
                 next_diagnostics = started + 300
             value.update(details)
             value.pop("cpu_ticks", None)

@@ -14,6 +14,17 @@ import nextdns_probe
 
 
 class NetworkStabilityTest(unittest.TestCase):
+    def test_passive_bufferbloat_requires_wan_traffic_and_baseline(self):
+        def entry(rate, latency):
+            return {"traffic": {"kind": "openwrt", "rx_bps": 0, "tx_bps": rate},
+                    "targets": {"router": {"p95_ms": 2},
+                                **{name: {"p95_ms": latency} for name in stability.INTERNET}}}
+        quiet = [entry(1000, 10) for _ in range(3)]
+        self.assertEqual(stability.passive_incidents(entry(20_000_000, 80), quiet),
+                         ["possible_bufferbloat"])
+        self.assertEqual(stability.passive_incidents(entry(20_000_000, 80), []), [])
+        self.assertEqual(stability.passive_incidents(entry(20_000_000, 15), quiet), [])
+
     def test_load_phase_compares_only_pings_that_overlap_transfer(self):
         target = {"id": "router", "address": "192.168.1.1"}
         samples = [90, 90, 10, 11, None, 12, 14, 99]
