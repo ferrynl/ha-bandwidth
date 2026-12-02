@@ -30,6 +30,7 @@ options:
   timezone: Europe/Amsterdam
   track_peers: true
   track_app_destinations: true
+  # Opt-in: IP accounting for the add-on cgroup.
   track_self_traffic: false
   ipinfo_token: ""
   adguard_url: ""

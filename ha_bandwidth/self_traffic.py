@@ -35,7 +35,7 @@ class SelfTraffic:
             if (str(os.getpid()) not in processes or "0" in processes or stats.get("nr_descendants") != "0"
                     or (group != "/" and self.container_id not in path.name)):
                 raise ValueError("De cgroup kon niet als afgeschermde add-on-cgroup worden bevestigd.")
-            self.library = ctypes.CDLL(str(Path(__file__).with_name("self_traffic.so")))
+            self.library = ctypes.CDLL(str(Path(__file__).with_name("libha_bandwidth_traffic.so")))
             self.library.open_counter.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
             self.library.read_counter.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_uint64)]
             fds = (ctypes.c_int * 3)()

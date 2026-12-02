@@ -10,7 +10,7 @@ RUN apk add --no-cache curl iproute2 iputils-ping tzdata \
     && apk add --no-cache --virtual .zyxel-build git build-base linux-headers \
     && pip install --no-cache-dir 'paho-mqtt==2.1.0' 'websocket-client==1.9.0' 'nr7101 @ git+https://github.com/zulufoxtrot/nr7101.git@v2.0.2' \
     && mkdir -p /app \
-    && cc -O2 -Wall -Wextra -Werror -fPIC -shared /tmp/self_traffic.c -o /app/self_traffic.so \
+    && cc -O2 -Wall -Wextra -Werror -fPIC -shared /tmp/self_traffic.c -o /app/libha_bandwidth_traffic.so \
     && rm /tmp/self_traffic.c \
     && apk del .zyxel-build
 WORKDIR /app
