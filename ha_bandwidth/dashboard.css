@@ -78,7 +78,7 @@ button:hover,button[aria-pressed=true],button[aria-current=page]{background:#2b4
 .delta{display:block;margin-top:.3rem;color:var(--muted);font-size:clamp(.68rem,1.8vw,.85rem)}
 .delta:empty{display:none}
 .rx{color:var(--rx)}.tx{color:var(--tx)}
-.legend{display:flex;gap:1rem;flex-wrap:wrap}
+.traffic-legend{display:flex;gap:1rem;flex-wrap:wrap}
 .modem-rx{color:#b5ed62}.modem-tx{color:#ffca58}
 #comparison-legend span{display:inline-flex;align-items:center;gap:.4em}
 #comparison-legend span::before{content:"";width:1.25em;border-top:2px solid currentColor}
@@ -327,7 +327,7 @@ body[data-dashboard-card] .overview-heading{display:none}
     min-height:51px;white-space:normal;padding:5px clamp(4px,.7vw,12px);font-size:clamp(.7rem,1vw,.88rem)}
    .app-shell #dashboard-nav button:is([aria-current=page],:hover),
   .app-shell #dashboard-nav:not(:has(#settings-link[aria-current=page])) [aria-pressed=true]{border-bottom-color:#4299e1;color:var(--text)}
-  .app-shell #dashboard-nav:has(.source-navigation [aria-pressed=true]:not([data-kind=host])) #dashboard-link:not(:hover){border-bottom-color:transparent}
+  .app-shell #dashboard-nav:has(.source-navigation [aria-pressed=true]) #dashboard-link:not(:hover){border-bottom-color:transparent}
   .app-shell #dashboard-nav button .nav-icon{width:17px;height:17px;margin-inline-end:.28rem}
 }
 @media(max-width:999px){
@@ -341,3 +341,7 @@ body[data-dashboard-card] .overview-heading{display:none}
   .app-shell .shell-toolbar select,.app-shell .language-bar select{font-size:.73rem;padding:5px;max-width:100px}
   .app-shell .language-bar label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
+.app-shell #measurement-panel .controls{justify-content:flex-start}
+.app-shell #measurement-panel .controls label{margin-inline-start:auto}
+.app-shell #legend .rx,.app-shell #chart .rx{color:var(--rx)}
+.app-shell #legend .tx,.app-shell #chart .tx{color:var(--tx)}

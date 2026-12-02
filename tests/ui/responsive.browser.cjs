@@ -9,7 +9,7 @@ const path = require('node:path');
   const name=new URL(req.url,'http://localhost').pathname.split('/').pop();
   if(name === 'traffic'){
    res.setHeader('Content-Type','application/json');
-   res.end(JSON.stringify({start:'2026-12-02',end:'2026-12-02',rows:[],status:{},
+   res.end(JSON.stringify({start:'2026-12-02',end:'2026-12-02',rows:[],destinations:[],topology:[],status:{},
     buckets:[{bucket:'2026-12-02T07',rx:8000,tx:1000},{bucket:'2026-12-02T08',rx:4000,tx:3000}],
    }));
    return;
@@ -38,6 +38,7 @@ const path = require('node:path');
    assert(await page.evaluate(()=>Array.from(document.styleSheets).some(s=>s.href?.endsWith('/tabler.css') && s.cssRules.length>100)));
    await page.locator('#download-sparkline svg').waitFor();
    assert.match(await page.locator('#traffic-mix-rx').textContent(),/75%/);
+   assert.equal(await page.locator('#warnings').isVisible(),false);
    assert.equal(await page.locator('body').getAttribute('data-theme'),'dark');
    if (width>=1000) {
     const top = await page.locator('main>header').boundingBox();
