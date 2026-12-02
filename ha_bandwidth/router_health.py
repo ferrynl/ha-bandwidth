@@ -90,6 +90,12 @@ def sample(router, wifi=None, *, diagnostics=True):
         total, free = root.get("total"), root.get("free")
         if type(total) is int and type(free) is int:
             result["storage_pct"] = percentage(total - free, total)
+            if result["storage_pct"] is not None:
+                result["storage_total_bytes"] = total * 1024
+                result["storage_used_bytes"] = (total - free) * 1024
+                available = root.get("avail")
+                if type(available) is int and 0 <= available <= free:
+                    result["storage_available_bytes"] = available * 1024
     result["cpu_ticks"] = cpu_ticks(file_data("cpu", "/proc/stat"))
     prefix = "/proc/sys/net/netfilter/nf_conntrack_"
     count = number(file_data("conntrack_count", prefix + "count"))

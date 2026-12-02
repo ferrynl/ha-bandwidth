@@ -17,7 +17,8 @@ class Router:
 
     def call(self, url, session, obj, method, params):
         if (obj, method) == ("system", "info"):
-            return {"uptime": 123, "load": [65536, 0, 0], "memory": {"total": 100, "available": 10}}
+            return {"uptime": 123, "load": [65536, 0, 0], "memory": {"total": 100, "available": 10},
+                    "root": {"total": 82000, "free": 81628, "avail": 77528}}
         if (obj, method) == ("service", "list"):
             return {"nlbwmon": {"instances": {"instance1": {
                 "running": True, "command": ["/usr/sbin/nlbwmon", "-o", "/etc/nlbwmon-data", "-b", "524288"],
@@ -46,6 +47,9 @@ class HealthTests(unittest.TestCase):
         self.assertTrue(value["reachable"])
         self.assertEqual(value["load"], [1, 0, 0])
         self.assertEqual(value["memory_pct"], 90)
+        self.assertEqual(value["storage_available_bytes"], 77528 * 1024)
+        self.assertEqual(value["storage_used_bytes"], 372 * 1024)
+        self.assertEqual(value["storage_total_bytes"], 82000 * 1024)
         self.assertEqual(value["conntrack_pct"], 80)
         self.assertEqual(value["cpu_ticks"], [100, 88])
         self.assertEqual(value["wifi_clients"], 2)

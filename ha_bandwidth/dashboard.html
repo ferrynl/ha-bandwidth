@@ -172,6 +172,8 @@
       <div class="stability-charts">
         <figure><figcaption>CPU, geheugen en conntrack</figcaption><button class="btn" type="button" data-expand-chart="health-resources">Vergroten</button><div id="health-resources"></div></figure>
         <figure><figcaption>Wifi- en mesh-apparaten</figcaption><button class="btn" type="button" data-expand-chart="health-wifi">Vergroten</button><div id="health-wifi"></div></figure>
+        <figure><figcaption>Vrije en gebruikte routeropslag (/)</figcaption><button class="btn" type="button" data-expand-chart="health-storage">Vergroten</button><div id="health-storage"></div><small id="health-storage-change"></small></figure>
+        <figure><figcaption>Grootte nlbwmon-database</figcaption><button class="btn" type="button" data-expand-chart="health-database">Vergroten</button><div id="health-database"></div></figure>
         <figure><figcaption>Systeembelasting (1 minuut)</figcaption><button class="btn" type="button" data-expand-chart="health-load">Vergroten</button><div id="health-load"></div></figure>
       </div>
       <h3>Gebeurtenissen</h3>
@@ -195,6 +197,9 @@
     <div id="live-alerts">Nog geen afwijkingen vastgesteld.</div>
   </section>
   <div id="measurement-panel">
+  <div class="overview-heading">
+    <h2 id="overview-title">Dashboard</h2>
+  </div>
   <p id="explanation"></p>
   <div id="warnings" hidden></div>
   <section class="card budget" id="budget" hidden aria-labelledby="budget-title">
@@ -227,17 +232,23 @@
     </div>
   </div>
   <div class="totals" id="totals">
-    <section class="card"><h2>Download</h2><strong id="download">—</strong><small class="delta" id="download-delta"></small></section>
-    <section class="card"><h2>Upload</h2><strong id="upload">—</strong><small class="delta" id="upload-delta"></small></section>
-    <section class="card"><h2>Totaal</h2><strong id="total">—</strong><small class="delta" id="total-delta"></small></section>
+    <section class="card traffic-total">
+      <h2>Totaal</h2><strong id="total">—</strong><small class="delta" id="total-delta"></small>
+      <div id="traffic-mix" hidden>
+        <div class="traffic-mix-bar" aria-hidden="true"><span id="traffic-mix-download"></span></div>
+        <div class="traffic-mix-labels"><span id="traffic-mix-rx"></span><span id="traffic-mix-tx"></span></div>
+      </div>
+    </section>
+    <section class="card"><h2>Download</h2><strong id="download">—</strong><small class="delta" id="download-delta"></small><div class="traffic-sparkline" id="download-sparkline"></div></section>
+    <section class="card"><h2>Upload</h2><strong id="upload">—</strong><small class="delta" id="upload-delta"></small><div class="traffic-sparkline" id="upload-sparkline"></div></section>
   </div>
   <section class="card history">
     <div class="section-head">
       <h2 id="chart-title">Verkeer over tijd</h2>
       <button class="btn" type="button" id="clear" hidden>Alle bronnen</button>
     </div>
-    <p class="legend" id="legend"><span class="rx">● Download</span><span class="tx">● Upload</span></p>
-    <p class="legend" id="comparison-legend" hidden><span class="rx">HA-download</span><span class="tx">HA-upload</span><span class="modem-rx" id="router-download-legend"></span><span class="modem-tx" id="router-upload-legend"></span><span class="cellular-rx" id="cellular-download-legend"></span><span class="cellular-tx" id="cellular-upload-legend"></span></p>
+    <p class="traffic-legend" id="legend"><span class="rx">● Download</span><span class="tx">● Upload</span></p>
+    <p class="traffic-legend" id="comparison-legend" hidden><span class="rx">HA-download</span><span class="tx">HA-upload</span><span class="modem-rx" id="router-download-legend"></span><span class="modem-tx" id="router-upload-legend"></span><span class="cellular-rx" id="cellular-download-legend"></span><span class="cellular-tx" id="cellular-upload-legend"></span></p>
     <p id="empty" hidden>Voor deze periode zijn nog geen metingen opgeslagen.</p>
     <div class="plot-shell">
       <div id="axis" aria-hidden="true"></div>
