@@ -1,3 +1,7 @@
+## 0.26.0
+
+- Voeg optionele IP-verkeersmeting voor HA-Bandwidth zelf toe via cgroup v2 en eBPF. Zet `track_self_traffic` aan om de teller te testen.
+
 ## 0.25.0
 
 - Voeg een storingstijdlijn met routermeldingen en mogelijke loggaten toe.
