@@ -2094,6 +2094,8 @@ function renderRouterHealth(samples) {
     }),
     ["Wifi- en mesh-apparaten", count(latest.wifi_clients), latest.wifi_weak ? "warning" : "",
       Number.isFinite(latest.wifi_weak) ? count(latest.wifi_weak) + " / " + count(latest.wifi_signal_count) + " " + t("met signaal van −75 dBm of zwakker") : ""],
+    ["Router TCP retransmissions", count(latest.router_tcp_changes?.RetransSegs), "", "Router-local TCP only"],
+    ["Router TCP resets", count(latest.router_tcp_changes?.EstabResets), "", "Router-local TCP only"],
     ["nlbwmon", state(latest.nlbwmon_running, "Actief", "Gestopt"), latest.nlbwmon_running === false ? "danger" : "",
       latest.nlbwmon_running === false ? "Controleer de service en de logs op je router." : ""],
   ];

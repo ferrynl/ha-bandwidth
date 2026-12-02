@@ -134,6 +134,15 @@ def netfilter_socket_drops(data):
             and number(row[drops]) is not None and number(row[inode]) not in (None, 0)}
 
 
+def tcp_counters(data):
+    lines = [line.split()[1:] for line in data.splitlines() if line.startswith("Tcp:")]
+    if len(lines) != 2 or len(lines[0]) != len(lines[1]):
+        return {}
+    return {key: value for key, raw in zip(*lines)
+            if key in ("RetransSegs", "OutSegs", "EstabResets", "AttemptFails", "OutRsts")
+            and (value := number(raw)) is not None}
+
+
 def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
     result = {"timestamp": int(time.time()), "reachable": None, "errors": {}}
     try:
@@ -195,6 +204,7 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
 
     result["conntrack_stats"] = conntrack_stats(file_data("conntrack_stats", "/proc/net/stat/nf_conntrack"))
     result["netlink_sockets"] = netfilter_socket_drops(file_data("netlink_stats", "/proc/net/netlink"))
+    result["router_tcp"] = tcp_counters(file_data("tcp_stats", "/proc/net/snmp"))
 
     if wifi and wifi.get("updated") and wifi.get("devices") is not None:
         age = result["timestamp"] - datetime.fromisoformat(wifi["updated"]).timestamp()
@@ -308,6 +318,10 @@ def monitor(database, settings, wifi_status):
                 value["conntrack_changes"] = {
                     key: total - last for key, total in value.get("conntrack_stats", {}).items()
                     if (last := previous.get("conntrack_stats", {}).get(key)) is not None and total >= last
+                }
+                value["router_tcp_changes"] = {
+                    key: total - last for key, total in value.get("router_tcp", {}).items()
+                    if (last := previous.get("router_tcp", {}).get(key)) is not None and total >= last
                 }
                 previous_sockets = previous.get("netlink_sockets", {})
                 drops = [total - previous_sockets[inode] for inode, total in value.get("netlink_sockets", {}).items()

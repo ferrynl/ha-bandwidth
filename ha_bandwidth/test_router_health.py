@@ -34,6 +34,7 @@ class Router:
                              "/proc/sys/net/netfilter/nf_conntrack_count": "80\n",
                              "/proc/sys/net/netfilter/nf_conntrack_max": "100\n",
                              "/proc/net/stat/nf_conntrack": "entries insert_failed drop early_drop\n0 1 4 2\n0 2 d 0",
+                             "/proc/net/snmp": "Tcp: OutSegs RetransSegs EstabResets\nTcp: 100 5 2",
                              "/proc/net/netlink": "sk Eth Pid Groups Rmem Wmem Dump Locks Drops Inode\n"
                              "0 12 3 0 0 0 0 0 4 120\n0 0 4 0 0 0 0 0 8 121"}[params["path"]]}
         return {}
@@ -69,6 +70,7 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(value["wifi_groups"][0]["weak"], 1)
         self.assertEqual(value["conntrack_stats"], {"insert_failed": 3, "drop": 17, "early_drop": 2})
         self.assertEqual(value["netlink_sockets"], {"120": 4})
+        self.assertEqual(value["router_tcp"], {"OutSegs": 100, "RetransSegs": 5, "EstabResets": 2})
         self.assertNotIn("private log", str(value))
 
     def test_log_window_deduplicates_and_marks_lost_overlap(self):
