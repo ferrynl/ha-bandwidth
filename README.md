@@ -107,6 +107,20 @@ De bestemmingshistorie begint met versie 0.2.0. Bestaande verkeerstotalen blijve
 
 - **Server** meet upload en download op één netwerkinterface. Standaard kiest de app de interface van de IPv4-default-route en valt zij terug op IPv6. De cijfers bevatten zowel lokaal verkeer als internetverkeer.
 - **Apps** toont Docker-containers met een eigen netwerknamespace en bruikbare tellers. Onder **Gedeeld hostnetwerk** staan containers die de hostinterface delen, zoals Home Assistant Core. Dat verkeer zit in het servertotaal. Een integratie binnen Core heeft hier geen aparte teller. App-tellers kunnen intern Docker-verkeer bevatten. Tel de appregels en het servertotaal daarom niet bij elkaar op.
+
+### Eigen verkeer van HA-Bandwidth
+
+Zet in de configuratie van de add-on `track_self_traffic` aan en herstart de add-on.
+Bij ondersteuning verschijnt **HA-Bandwidth** onder **Apps** met de gemeten inkomende en
+uitgaande IP-bytes van de eigen container. Dit is een cgroup-meting en kan afwijken van
+linklaagtellers. De meting omvat zowel lokaal IP-verkeer als internetverkeer van de add-on.
+Het servertotaal wordt apart gemeten en kan dit verkeer al bevatten.
+
+De add-on vraagt bij installatie `BPF` en `NET_ADMIN` aan. De optionele teller heeft
+cgroup v2 en ondersteuning voor eBPF-cgroup-links nodig. Bij een installatie die de teller
+blokkeert of niet ondersteunt blijft de container onder gedeeld netwerk staan, en staat
+de reden in het logboek van HA-Bandwidth.
+
 - **IP-adressen** toont de externe kant van inkomend en uitgaand IPv4- en IPv6-verkeer op de gekozen interface. Dit zijn waargenomen IP-bytes. Packet drops, offloading, tunnels en het verschil tussen IP- en linklaag kunnen afwijkingen geven ten opzichte van het servertotaal. Het dashboard slaat geen packetinhoud op en koppelt IP-adressen niet aan individuele apps. Met `track_peers: false` kan deze meting uit.
 - Historie begint na installatie. Verkeer van vóór de installatie, zoals een bestaande routerteller, kan niet worden teruggehaald. Tellers worden iedere 30 seconden uitgelezen. Een onderbreking of herstart kan een meetgat veroorzaken.
 - Het dagoverzicht is per uur, week en maand per dag, en jaar per maand. De app bewaart standaard 400 lokale kalenderdagen in SQLite in de eigen `/data`-map (zie [Bewaartijd](#bewaartijd)). Gebruik een Home Assistant-back-up van de app om historie te behouden.
