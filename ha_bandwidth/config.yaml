@@ -14,6 +14,8 @@ homeassistant_api: true
 services:
   - mqtt:want
 privileged:
+  - BPF
+  - NET_ADMIN
   - NET_RAW
 ingress: true
 ingress_stream: true
@@ -28,6 +30,7 @@ options:
   timezone: Europe/Amsterdam
   track_peers: true
   track_app_destinations: true
+  track_self_traffic: false
   ipinfo_token: ""
   adguard_url: ""
   adguard_username: ""
@@ -56,6 +59,7 @@ schema:
   timezone: str
   track_peers: bool
   track_app_destinations: bool
+  track_self_traffic: bool
   ipinfo_token: password
   adguard_url: str
   adguard_username: str

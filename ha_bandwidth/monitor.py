@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 import app_settings
 from app_settings import retention_days
 import rollup
+from self_traffic import SelfTraffic
 import router_health
 from migrations import migrate
 import adguard
@@ -256,12 +257,18 @@ def app_counters(container):
     ]
 
 
-def read_apps(pool, containers):
+def read_apps(pool, containers, self_traffic=None):
     counters, shared, unavailable = [], [], []
     pending = {}
     for container in containers:
         name = container["Names"][0].lstrip("/")
         mode = container["HostConfig"]["NetworkMode"]
+        if self_traffic is not None and container["Id"] == self_traffic.container_id:
+            try:
+                counters.append(self_traffic.reading(container))
+                continue
+            except OSError as error:
+                logging.debug("Eigen IP-tellers niet beschikbaar: %s", error)
         if mode == "host" or mode.startswith("container:"):
             shared.append(name)
         elif mode != "none":
@@ -555,6 +562,13 @@ def collect():
     modem_phase = ""
     app_destinations = AppDestinations()
     track_apps = SETTINGS.get("track_app_destinations", True)
+    self_traffic = None
+    if SETTINGS.get("track_self_traffic", False):
+        try:
+            self_traffic = SelfTraffic()
+            logging.info("Eigen IP-verkeer wordt gemeten via cgroup/eBPF")
+        except (OSError, ValueError) as error:
+            logging.warning("Eigen IP-verkeer kan niet worden gemeten via cgroup/eBPF: %s", error)
     openwrt = OpenWrt(SETTINGS) if OPENWRT_ENABLED else None
     zyxel = DirectZyxel(SETTINGS) if SETTINGS.get("zyxel_direct", False) else None
     modem_source = "Zyxel direct" if zyxel else "Zyxel via Home Assistant"
@@ -582,7 +596,7 @@ def collect():
             containers = None
             try:
                 containers = docker_get("/containers/json")
-                apps, shared, unavailable = read_apps(pool, containers)
+                apps, shared, unavailable = read_apps(pool, containers, self_traffic)
                 readings.extend(apps)
             except (OSError, http.client.HTTPException, ValueError) as error:
                 errors.append(f"Docker-statistieken ontbreken ({error}). Controleer Beveiligde modus.")
