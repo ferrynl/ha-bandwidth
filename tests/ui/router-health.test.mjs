@@ -67,3 +67,35 @@ test("router health shows diagnostics, charts, missing data and period selection
   assert.equal(window.document.querySelectorAll('[data-kind="host"]').length, 1);
   window.close();
 });
+
+test("Gezondheid switches between router and modem and plots signed radio values", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const wan = {id: "zyxel/1", name: "Cellular WAN 1", rx: 1000000, tx: 300000, ErrorsSent: 0};
+  const radio = {status: "Up", rsrp: -88, rsrq: -11, sinr: 12, technology: "NR-NSA"};
+  const {window, get} = await mountPage("nl", path => {
+    if (path.includes("/api/traffic")) return trafficReply;
+    if (path.includes("/api/router-health")) return {configured: true, samples: [{timestamp: now}]};
+    if (path.includes("/api/modem-health")) return {configured: true, samples: [
+      {timestamp: now - 60, mode: "zyxel", wan: [wan], radio},
+      {timestamp: now, mode: "zyxel", wan: [{...wan, rx: 2000000}], radio},
+    ]};
+  });
+  window.document.querySelector('[data-kind="health"]').click();
+  await wait();
+  assert.equal(get("health-results").hidden, false);
+  get("health-device").value = "modem";
+  get("health-device").dispatchEvent(new window.Event("change"));
+  await wait();
+  assert.equal(get("health-results").hidden, true);
+  assert.equal(get("modem-health-results").hidden, false);
+  assert.match(get("modem-health-overview").textContent, /NR-NSA.*-88 dBm/);
+  assert.match(get("modem-health-wan").textContent, /Cellular WAN 1.*2 MB/);
+  assert.ok(get("health-modem-strength").querySelector('[data-stability-series="modem_rsrp"]'));
+  assert.ok(get("health-modem-traffic").querySelector("svg"));
+  get("health-device").value = "router";
+  get("health-device").dispatchEvent(new window.Event("change"));
+  await wait();
+  assert.equal(get("modem-health-results").hidden, true);
+  assert.equal(get("health-results").hidden, false);
+  window.close();
+});

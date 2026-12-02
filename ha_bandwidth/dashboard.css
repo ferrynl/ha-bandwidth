@@ -366,3 +366,7 @@ body[data-dashboard-card] .overview-heading{display:none}
 #health-panel figure>div{min-width:0}
 .health-chart-line{filter:drop-shadow(0 2px 2px #0007)}
 .health-chart-area{opacity:.12;pointer-events:none}
+
+.health-device-picker{display:flex;align-items:center;gap:.55rem;margin-inline-start:auto}
+#modem-health-overview article{display:grid;gap:.4rem}
+#modem-health-overview strong{font-size:clamp(1.15rem,2vw,1.55rem)}

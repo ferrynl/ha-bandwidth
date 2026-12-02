@@ -36,7 +36,7 @@
     <button class="btn" type="button" data-kind="compare" aria-pressed="false">OpenWrt vergelijken</button>
     <button class="btn" type="button" data-kind="live" aria-pressed="false">Live</button>
     <button class="btn" type="button" data-kind="stability" aria-pressed="false">Netwerkstabiliteit</button>
-    <button class="btn" type="button" data-kind="health" aria-pressed="false">OpenWrt-gezondheid</button>
+    <button class="btn" type="button" data-kind="health" aria-pressed="false">Gezondheid</button>
     <button class="btn" type="button" data-kind="backup" aria-pressed="false">Back-up</button>
   </nav>
   <section class="card" id="backup-panel" hidden>
@@ -158,16 +158,24 @@
         <div id="stability-chart-content"></div>
       </dialog>
   <section class="card" id="health-panel" hidden aria-labelledby="health-title">
-    <h2 id="health-title">OpenWrt-gezondheid</h2>
+    <div class="section-head">
+      <h2 id="health-title">Gezondheid</h2>
+      <label class="health-device-picker" for="health-device">Apparaat
+        <select class="form-select" id="health-device">
+          <option value="router">OpenWrt</option>
+          <option value="modem">Modem</option>
+        </select>
+      </label>
+    </div>
     <p id="health-status" role="status"></p>
-    <div id="health-results" hidden>
-      <div class="stability-overview" id="health-overview"></div>
-      <div class="controls">
+    <div class="controls" id="health-period" hidden>
         <label for="health-hours">Periode</label>
         <select class="form-select" id="health-hours">
           <option value="6">6 uur</option><option value="24" selected>24 uur</option><option value="168">7 dagen</option>
         </select>
-      </div>
+    </div>
+    <div id="health-results" hidden>
+      <div class="stability-overview" id="health-overview"></div>
       <div class="stability-charts">
         <figure><figcaption>CPU, geheugen en conntrack</figcaption><button class="btn" type="button" data-expand-chart="health-resources">Vergroten</button><div id="health-resources"></div></figure>
         <figure><figcaption>Wifi- en mesh-apparaten</figcaption><button class="btn" type="button" data-expand-chart="health-wifi">Vergroten</button><div id="health-wifi"></div></figure>
@@ -196,6 +204,31 @@
         <summary>Uitleesproblemen en ontbrekende gegevens</summary>
         <ul id="health-errors"></ul>
       </details>
+    </div>
+    <div id="modem-health-results" hidden>
+      <div class="stability-overview" id="modem-health-overview"></div>
+      <h3>Mobiele verbinding</h3>
+      <p id="modem-radio-status" role="status"></p>
+      <dl class="health-details" id="modem-radio-details"></dl>
+      <div class="stability-charts" id="modem-signal-graphs">
+        <figure><figcaption>Signaalsterkte (dBm)</figcaption><button class="btn" type="button" data-expand-chart="health-modem-strength">Vergroten</button><div id="health-modem-strength"></div></figure>
+        <figure><figcaption>Signaalkwaliteit (dB)</figcaption><button class="btn" type="button" data-expand-chart="health-modem-quality">Vergroten</button><div id="health-modem-quality"></div></figure>
+      </div>
+      <h3>WAN-verkeer</h3>
+      <p>De tellers gelden per WAN-interface.</p>
+      <div class="table-scroll">
+        <table class="table table-vcenter">
+          <thead><tr><th>WAN-interface</th><th>Download</th><th>Upload</th><th>Ontvangen pakketten</th><th>Verstuurde pakketten</th><th>Ontvangstfouten</th><th>Verzendfouten</th><th>Ontvangen verworpen</th><th>Verzonden verworpen</th></tr></thead>
+          <tbody id="modem-health-wan"></tbody>
+        </table>
+      </div>
+      <div class="controls">
+        <label for="modem-health-interface">WAN-interface voor grafiek</label>
+        <select class="form-select" id="modem-health-interface"></select>
+      </div>
+      <div class="stability-charts">
+        <figure><figcaption>Download- en uploadsnelheid</figcaption><button class="btn" type="button" data-expand-chart="health-modem-traffic">Vergroten</button><div id="health-modem-traffic"></div></figure>
+      </div>
     </div>
   </section>
   <section class="card live-panel" id="live-panel" hidden aria-label="Live netwerkverkeer">
