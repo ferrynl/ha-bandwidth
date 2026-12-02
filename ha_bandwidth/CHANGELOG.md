@@ -1,3 +1,8 @@
+## 0.28.0
+
+- Geef een actief databudget een eigen pagina en haal de budgetkaart weg uit de overige apppagina’s.
+- Toon de bundelstatus en het download- en uploadverbruik per dag van de huidige cyclus.
+
 ## 0.27.0
 
 - Voeg op Gezondheid een keuze tussen OpenWrt en Modem toe.
