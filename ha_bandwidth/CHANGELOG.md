@@ -1,3 +1,8 @@
+## 0.24.0
+
+- Vernieuwd Tabler-dashboard met horizontale navigatie en verkeerskaarten.
+- Grafieken voor vrije en gebruikte routeropslag en de grootte van de nlbwmon-database.
+
 ## 0.23.0
 
 - Nieuw dashboard OpenWrt-gezondheid met CPU-, geheugen-, conntrack- en wifi-metingen.
