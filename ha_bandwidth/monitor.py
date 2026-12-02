@@ -914,13 +914,20 @@ class Dashboard(BaseHTTPRequestHandler):
             return
         url = urlsplit(self.path)
         if url.path == "/api/router-health":
+            hours = parse_qs(url.query, keep_blank_values=True).get("hours", ["24"])
+            if hours not in (["6"], ["24"], ["168"]):
+                self.send_json_error(400, "Kies 6, 24 of 168 uur.")
+                return
+            samples = []
             try:
-                hours = int(parse_qs(url.query).get("hours", ["24"])[0])
-                with closing(database()) as db:
-                    samples = router_health.history(db, hours)
-                self.reply(json.dumps({"configured": OPENWRT_ENABLED, "samples": samples}).encode(), "application/json")
-            except ValueError:
-                self.send_json_error(400, "Invalid hours")
+                if OPENWRT_ENABLED:
+                    with closing(database()) as db:
+                        samples = router_health.history(db, int(hours[0]))
+            except sqlite3.Error:
+                logging.exception("OpenWrt-geschiedenis kon niet worden gelezen")
+                self.send_json_error(503, "OpenWrt-geschiedenis is tijdelijk niet beschikbaar.")
+                return
+            self.reply(json.dumps({"configured": OPENWRT_ENABLED, "samples": samples}).encode(), "application/json")
             return
         if url.path == "/api/network-stability":
             settings = load_app_settings()
@@ -1251,7 +1258,7 @@ if __name__ == "__main__":
     threading.Thread(target=backup_scheduler, daemon=True).start()
     threading.Thread(target=collect, daemon=True).start()
     if OPENWRT_ENABLED:
-        threading.Thread(target=router_health.monitor, args=(database, SETTINGS), daemon=True).start()
+        threading.Thread(target=router_health.monitor, args=(database, SETTINGS, lambda: WIFI_STATUS), daemon=True).start()
     threading.Thread(target=STABILITY.monitor, args=(SETTINGS.get("openwrt_url", ""), background_traffic), daemon=True).start()
     if SETTINGS.get("create_ha_dashboard", True):
         threading.Thread(target=provision_dashboard, daemon=True).start()

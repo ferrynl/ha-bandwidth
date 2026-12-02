@@ -283,3 +283,10 @@ body[data-theme=light] :is(input,select,dialog,.language-bar select,#stability-p
 .nav-icon{width:20px;height:20px;flex:none;pointer-events:none;vertical-align:middle;margin-inline-end:.4rem}
 .mobile-navigation .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:.72rem}
 .mobile-navigation .nav-icon{margin:0}
+
+#health-overview article {display: grid; gap: .3rem; align-content: start;}
+#health-overview strong {font-size: 1.15rem;}
+.health-warning {color: var(--tblr-warning-text-emphasis, #ffd099);}
+.health-danger {color: var(--tblr-danger-text-emphasis, #ff9696);}
+.health-details {display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .4rem 1rem;}
+.health-details dd {margin: 0; overflow-wrap: anywhere;}

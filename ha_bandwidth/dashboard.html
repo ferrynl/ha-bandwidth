@@ -37,6 +37,7 @@
     <button class="btn" type="button" data-kind="compare" aria-pressed="false">OpenWrt vergelijken</button>
     <button class="btn" type="button" data-kind="live" aria-pressed="false">Live</button>
     <button class="btn" type="button" data-kind="stability" aria-pressed="false">Netwerkstabiliteit</button>
+    <button class="btn" type="button" data-kind="health" aria-pressed="false">OpenWrt-gezondheid</button>
     <button class="btn" type="button" data-kind="backup" aria-pressed="false">Back-up</button>
   </nav>
   <section class="card" id="backup-panel" hidden>
@@ -104,10 +105,6 @@
           <small id="stability-jitter-history-note"></small></figure>
       </div>
       <p>Router, Cloudflare en Quad9 tonen ping. NextDNS toont DNS-reactietijd en mislukte DNS-opvragen.</p>
-      <dialog id="stability-chart-dialog" aria-labelledby="stability-chart-title">
-        <div class="section-head"><h3 id="stability-chart-title"></h3><button class="btn" type="button" id="stability-chart-close">Sluiten</button></div>
-        <div id="stability-chart-content"></div>
-      </dialog>
       <h3>Meetresultaten</h3>
       <div class="table-scroll"><table class="table table-vcenter">
         <thead><tr><th scope="col">Doel</th><th scope="col">Antwoorden</th><th scope="col">Pakketverlies</th><th scope="col">Langste uitvalreeks</th><th scope="col">Gemiddeld</th><th scope="col">P95 ping</th><th scope="col">Piek</th><th scope="col">Jitter</th><th scope="col">P95 jitter</th><th scope="col">TCP 443 bij start</th></tr></thead>
@@ -156,6 +153,36 @@
       <dl id="stability-wifi-info"></dl>
       <ul id="stability-wifi-changes"></ul>
     </details>
+  </section>
+      <dialog id="stability-chart-dialog" aria-labelledby="stability-chart-title">
+        <div class="section-head"><h3 id="stability-chart-title"></h3><button class="btn" type="button" id="stability-chart-close">Sluiten</button></div>
+        <div id="stability-chart-content"></div>
+      </dialog>
+  <section class="card" id="health-panel" hidden aria-labelledby="health-title">
+    <h2 id="health-title">OpenWrt-gezondheid</h2>
+    <p id="health-status" role="status"></p>
+    <div id="health-results" hidden>
+      <div class="stability-overview" id="health-overview"></div>
+      <div class="controls">
+        <label for="health-hours">Periode</label>
+        <select class="form-select" id="health-hours">
+          <option value="6">6 uur</option><option value="24" selected>24 uur</option><option value="168">7 dagen</option>
+        </select>
+      </div>
+      <div class="stability-charts">
+        <figure><figcaption>CPU, geheugen en conntrack</figcaption><button class="btn" type="button" data-expand-chart="health-resources">Vergroten</button><div id="health-resources"></div></figure>
+        <figure><figcaption>Wifi- en mesh-apparaten</figcaption><button class="btn" type="button" data-expand-chart="health-wifi">Vergroten</button><div id="health-wifi"></div></figure>
+        <figure><figcaption>Systeembelasting (1 minuut)</figcaption><button class="btn" type="button" data-expand-chart="health-load">Vergroten</button><div id="health-load"></div></figure>
+      </div>
+      <h3>Gebeurtenissen</h3>
+      <ul id="health-events"></ul>
+      <h3>Bandwidth Monitor (nlbwmon)</h3>
+      <dl class="health-details" id="health-diagnostics"></dl>
+      <details>
+        <summary>Uitleesproblemen en ontbrekende gegevens</summary>
+        <ul id="health-errors"></ul>
+      </details>
+    </div>
   </section>
   <section class="card live-panel" id="live-panel" hidden aria-label="Live netwerkverkeer">
     <div class="section-head"><h2>Live netwerkverkeer</h2><span id="live-freshness" role="status">Wachten op metingen…</span></div>
