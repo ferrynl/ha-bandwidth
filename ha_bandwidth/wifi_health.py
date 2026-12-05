@@ -118,7 +118,9 @@ def report(samples, start, end):
     devices, events, probes = {}, [], {}
     hours = {ts: dict.fromkeys(BANDS, 0) for ts in range(start // HOUR * HOUR, end // HOUR * HOUR + 1, HOUR)}
     unavailable, clock_warnings, undated = 0, 0, 0
-    incomplete = set()
+    incomplete, observed_hours, untimed_hours = set(), set(), set()
+    latest_log_error = None
+    successful_reads = 0
     latest_clock = None
     previous = start
 
@@ -131,29 +133,35 @@ def report(samples, start, end):
             if observed - previous > MAX_SAMPLE_GAP:
                 mark_gap(previous, observed)
             previous = observed
+            connectivity = row.get("connectivity", {})
+            probes[observed] = [row.get("cpu_pct"), row.get("memory_pct"),
+                                connectivity.get("router_jitter_ms"), connectivity.get("router_loss_pct")]
             for mac, name in row.get("wifi_seen", {}).items():
                 devices.setdefault(mac, {})["name"] = name or devices.get(mac, {}).get("name")
         log = row.get("wifi_log")
         if log is None:
             if observed >= start:
                 unavailable += 1
+                errors = row.get("errors", {})
+                latest_log_error = errors.get("log") or errors.get("connection")
                 mark_gap(observed, observed)
             continue
         if observed >= start:
+            latest_log_error = None
+            successful_reads += 1
+            observed_hours.add(observed // HOUR * HOUR)
             clock = log["clock"]
             latest_clock = clock
             if clock is None or clock["zone_differs"] or abs(clock["skew_seconds"]) > 60:
                 clock_warnings += 1
             if log.get("gap", row.get("log_gap")):
                 mark_gap(observed - MAX_SAMPLE_GAP, observed)
-            connectivity = row.get("connectivity", {})
-            probes[observed] = [row.get("cpu_pct"), row.get("memory_pct"),
-                                connectivity.get("router_jitter_ms"), connectivity.get("router_loss_pct")]
         for event in log["events"]:
             when = event["timestamp"]
             if when is None:
                 if observed >= start:
                     undated += 1
+                    untimed_hours.add(observed // HOUR * HOUR)
                     mark_gap(observed, observed)
                 # Retain detection and names, but never bin an unknown timestamp.
                 when = observed
@@ -162,7 +170,7 @@ def report(samples, start, end):
                 if when >= start:
                     device = devices.setdefault(event["mac"], {})
                     device["name"] = event["name"] or device.get("name")
-    if end - previous > MAX_SAMPLE_GAP or not probes:
+    if end - previous > MAX_SAMPLE_GAP or not successful_reads:
         mark_gap(previous, end)
 
     probe_times = sorted(probes)
@@ -194,11 +202,13 @@ def report(samples, start, end):
         other = [values[i] for ts, values in probes.items() if ts not in matched and values[i] is not None]
         comparisons[key] = {"during": average(with_event), "other": average(other),
                             "during_count": len(with_event), "other_count": len(other)}
+    timed_hours = observed_hours - untimed_hours
     return {"devices": ranked, "top": [row for row in ranked if row["problem"] or row["unknown"]][:10],
             "hours": [{"timestamp": ts, "complete": ts not in incomplete,
-                       **{band: value if value or ts not in incomplete else None for band, value in counts.items()}}
+                       **{band: value if value or ts in timed_hours else None for band, value in counts.items()}}
                       for ts, counts in hours.items()],
             "events": incidents[-100:][::-1], "metrics": comparisons, "timezone": latest_clock,
+            "log_error": latest_log_error, "successful_reads": successful_reads,
             "coverage": {"incomplete_hours": len(incomplete), "unavailable_samples": unavailable,
                          "clock_warnings": clock_warnings, "undated_messages": undated}}
 

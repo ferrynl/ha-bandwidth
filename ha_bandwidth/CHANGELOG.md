@@ -1,3 +1,9 @@
+## 0.30.1
+
+- Open Meer als mobiel dialoogvenster en ga bij een menukeuze naar het begin van de pagina.
+- Toon wifi-stabiliteit boven de routergrafieken en behoud de weergave tijdens automatisch verversen.
+- Toon routermetingen ook bij ontbrekende wifi-logs, maak gedeeltelijke logdekking zichtbaar en meld waarom TCP-tellers ontbreken.
+
 ## 0.30.0
 
 - Wifi-stabiliteit per apparaat over 24 uur, 7 dagen en 30 dagen, met herkenbare apparaatnamen en een top 10.

@@ -73,8 +73,18 @@ const path = require('node:path');
    await page.locator('[data-expand-chart="health-resources"]').click();
    await page.locator('#stability-chart-dialog[open]').waitFor();
    await page.locator('#stability-chart-close').click();
-   if(width<1000) await page.locator('.mobile-navigation button').last().click();
+   if(width<1000) {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+    assert(await page.evaluate(() => window.scrollY > 0));
+    const more = page.locator('.mobile-navigation button').last();
+    await more.click();
+    assert(await page.locator('#mobile-menu[open]').isVisible());
+    await page.keyboard.press('Escape');
+    assert.equal(await more.getAttribute('aria-expanded'), 'false');
+    await more.click();
+   }
    await page.locator('#dashboard-link').click();
+   assert.equal(await page.evaluate(() => window.scrollY), 0);
    await page.locator('#download-sparkline svg').waitFor();
    assert.equal(await page.locator('#health-panel').isVisible(), false);
    assert.equal(await page.locator('#dashboard-link').getAttribute('aria-pressed'),'true');

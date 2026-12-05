@@ -259,3 +259,20 @@ class WifiHealthTests(unittest.TestCase):
         self.assertTrue(all(hour["2g"] is None for hour in summary["hours"]))
         self.assertTrue(summary["events"][0]["undated"])
         self.assertEqual(summary["top"][0]["unknown"], 1)
+
+
+    def test_partial_hour_and_router_metrics_without_a_working_log(self):
+        from wifi_health import report
+
+        start = 3600
+        samples = [{"timestamp": start, "cpu_pct": 24, "connectivity": {"router_loss_pct": 25},
+                    "wifi_log": {"clock": None, "events": [], "gap": True}},
+                   {"timestamp": start + 60, "cpu_pct": 32, "connectivity": {"router_loss_pct": 0},
+                    "errors": {"log": "file.exec (log): toegang geweigerd"}}]
+        summary = report(samples, start, start + 120)
+        self.assertEqual(summary["successful_reads"], 1)
+        self.assertEqual(summary["log_error"], "file.exec (log): toegang geweigerd")
+        self.assertFalse(summary["hours"][0]["complete"])
+        self.assertEqual(summary["hours"][0]["2g"], 0)
+        self.assertEqual(summary["metrics"]["cpu_pct"]["other"], 28)
+        self.assertEqual(summary["metrics"]["loss_pct"]["other_count"], 2)
