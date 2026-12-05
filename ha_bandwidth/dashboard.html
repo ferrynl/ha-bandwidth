@@ -176,26 +176,11 @@
         </select>
     </div>
     <div id="health-results" hidden>
-      <div class="stability-overview" id="health-overview"></div>
-      <div class="stability-charts">
-        <figure><figcaption>CPU, geheugen en conntrack</figcaption><button class="btn" type="button" data-expand-chart="health-resources">Vergroten</button><div id="health-resources"></div></figure>
-        <figure><figcaption>Wifi- en mesh-apparaten</figcaption><button class="btn" type="button" data-expand-chart="health-wifi">Vergroten</button><div id="health-wifi"></div></figure>
-        <figure><figcaption>Vrije en gebruikte routeropslag (/)</figcaption><button class="btn" type="button" data-expand-chart="health-storage">Vergroten</button><div id="health-storage"></div><small id="health-storage-change"></small></figure>
-        <figure><figcaption>Grootte nlbwmon-database</figcaption><button class="btn" type="button" data-expand-chart="health-database">Vergroten</button><div id="health-database"></div></figure>
-        <figure><figcaption>Beschikbaar geheugen</figcaption><button class="btn" type="button" data-expand-chart="health-memory">Vergroten</button><div id="health-memory"></div></figure>
-        <figure><figcaption>Vertraging router, internet en DNS</figcaption><button class="btn" type="button" data-expand-chart="health-latency">Vergroten</button><div id="health-latency"></div></figure>
-        <figure><figcaption>Conntrack- en netlinkdrops per meting</figcaption><button class="btn" type="button" data-expand-chart="health-conntrack">Vergroten</button><div id="health-conntrack"></div></figure>
-        <figure><figcaption>Systeembelasting (1 minuut)</figcaption><button class="btn" type="button" data-expand-chart="health-load">Vergroten</button><div id="health-load"></div></figure>
-      </div>
-      <h3>Wifi-radio's en mesh-interfaces</h3>
-      <p>Hertransmissies, zendfouten en wissels sinds de vorige wifi-meting.</p>
-      <div class="table-scroll">
-        <table class="table table-vcenter">
-          <thead><tr><th>Radio of interface</th><th>Band</th><th>Apparaten gezien</th><th>Zwak signaal</th>
-            <th>Hertransmissies</th><th>Zendfouten</th><th>Wissels</th></tr></thead>
-          <tbody id="health-wifi-groups"></tbody>
-        </table>
-      </div>
+      <nav class="health-shortcuts" aria-label="OpenWrt-gezondheid">
+        <a href="#wifi-health-heading">Wifi-stabiliteit per apparaat</a>
+        <a href="#health-overview-heading">Routeroverzicht</a>
+        <a href="#health-read-errors">Uitleesproblemen</a>
+      </nav>
       <section aria-labelledby="wifi-health-heading">
         <h3 id="wifi-health-heading">Wifi-stabiliteit per apparaat</h3>
         <label for="wifi-health-period">Periode wifi-stabiliteit</label>
@@ -234,12 +219,33 @@
           </details>
         </div>
       </section>
+      <h3 id="health-overview-heading">Routeroverzicht</h3>
+      <div class="stability-overview" id="health-overview"></div>
+      <div class="stability-charts">
+        <figure><figcaption>CPU, geheugen en conntrack</figcaption><button class="btn" type="button" data-expand-chart="health-resources">Vergroten</button><div id="health-resources"></div></figure>
+        <figure><figcaption>Wifi- en mesh-apparaten</figcaption><button class="btn" type="button" data-expand-chart="health-wifi">Vergroten</button><div id="health-wifi"></div></figure>
+        <figure><figcaption>Vrije en gebruikte routeropslag (/)</figcaption><button class="btn" type="button" data-expand-chart="health-storage">Vergroten</button><div id="health-storage"></div><small id="health-storage-change"></small></figure>
+        <figure><figcaption>Grootte nlbwmon-database</figcaption><button class="btn" type="button" data-expand-chart="health-database">Vergroten</button><div id="health-database"></div></figure>
+        <figure><figcaption>Beschikbaar geheugen</figcaption><button class="btn" type="button" data-expand-chart="health-memory">Vergroten</button><div id="health-memory"></div></figure>
+        <figure><figcaption>Vertraging router, internet en DNS</figcaption><button class="btn" type="button" data-expand-chart="health-latency">Vergroten</button><div id="health-latency"></div></figure>
+        <figure><figcaption>Conntrack- en netlinkdrops per meting</figcaption><button class="btn" type="button" data-expand-chart="health-conntrack">Vergroten</button><div id="health-conntrack"></div></figure>
+        <figure><figcaption>Systeembelasting (1 minuut)</figcaption><button class="btn" type="button" data-expand-chart="health-load">Vergroten</button><div id="health-load"></div></figure>
+      </div>
+      <h3>Wifi-radio's en mesh-interfaces</h3>
+      <p>Hertransmissies, zendfouten en wissels sinds de vorige wifi-meting.</p>
+      <div class="table-scroll">
+        <table class="table table-vcenter">
+          <thead><tr><th>Radio of interface</th><th>Band</th><th>Apparaten gezien</th><th>Zwak signaal</th>
+            <th>Hertransmissies</th><th>Zendfouten</th><th>Wissels</th></tr></thead>
+          <tbody id="health-wifi-groups"></tbody>
+        </table>
+      </div>
       <h3>Storingstijdlijn</h3>
       <p id="health-log-status" role="status"></p>
       <ul id="health-events"></ul>
       <h3>Bandwidth Monitor (nlbwmon)</h3>
       <dl class="health-details" id="health-diagnostics"></dl>
-      <details>
+      <details id="health-read-errors">
         <summary>Uitleesproblemen en ontbrekende gegevens</summary>
         <ul id="health-errors"></ul>
       </details>

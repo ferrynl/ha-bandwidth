@@ -213,6 +213,8 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=(), hosts=None, ti
     result["conntrack_stats"] = conntrack_stats(file_data("conntrack_stats", "/proc/net/stat/nf_conntrack"))
     result["netlink_sockets"] = netfilter_socket_drops(file_data("netlink_stats", "/proc/net/netlink"))
     result["router_tcp"] = tcp_counters(file_data("tcp_stats", "/proc/net/snmp"))
+    if not result["router_tcp"] and "tcp_stats" not in result["errors"]:
+        result["errors"]["tcp_stats"] = "OpenWrt levert geen TCP-tellers in /proc/net/snmp."
     wan = read("wan_status", "network.interface.wan", "status", {})
     if isinstance(wan.get("up"), bool):
         result["wan_up"] = wan["up"]
@@ -365,7 +367,8 @@ def monitor(database, settings, wifi_status, host_status):
             hour = value["timestamp"] // 3600
             if seen_hour != hour:
                 known_devices.clear()
-            if "wifi_clients" in value:
+            updated = wifi.get("updated")
+            if updated and abs(value["timestamp"] - datetime.fromisoformat(updated).timestamp()) < 120:
                 current = {row["mac"]: row["name"] if row["name"] != row["mac"] else None
                            for row in wifi["devices"] if row.get("mac") and row["connection"].startswith("Wifi")}
                 value["wifi_seen"] = {mac: name for mac, name in current.items()

@@ -3,6 +3,12 @@ export function mountDashboard(document, fetch, pageUrl, shared) {
 const locales = {nl: "nl-NL", en: "en-GB", es: "es-ES", de: "de-DE"};
 const translationColumn = {en: 0, es: 1, de: 2};
 const translations = new Map([
+  ["Routeroverzicht",["Router overview","Vista general del router","Routerübersicht"]],
+  ["Uitleesproblemen",["Read errors","Errores de lectura","Auslesefehler"]],
+  ["Router TCP · totaal sinds herstart",["Router TCP · total since restart","TCP del router · total desde el reinicio","Router-TCP · Gesamtwert seit Neustart"]],
+  ["Wachten op de eerste TCP-meting.",["Waiting for the first TCP reading.","Esperando la primera medición de TCP.","Warten auf den ersten TCP-Messwert."]],
+  ["Geen routerlogs ontvangen in deze periode.",["No router logs received for this period.","No se recibieron registros del router en este periodo.","Für diesen Zeitraum wurden keine Routerprotokolle empfangen."]],
+  ["Geen onderbrekingen gevonden in de ontvangen logs.",["No interruptions found in the received logs.","No se encontraron interrupciones en los registros recibidos.","Keine Unterbrechungen in den empfangenen Protokollen gefunden."]],
   ["Wifi-stabiliteit per apparaat",["Wi-Fi stability by device", "Estabilidad wifi por dispositivo", "WLAN-Stabilität je Gerät"]],
   ["Periode wifi-stabiliteit",["Wi-Fi reporting period", "Periodo de estabilidad wifi", "Zeitraum der WLAN-Stabilität"]],
   ["Wifi-onderbrekingen per uur",["Wi-Fi interruptions per hour", "Interrupciones wifi por hora", "WLAN-Unterbrechungen pro Stunde"]],
@@ -2117,6 +2123,14 @@ function renderRouterHealth(samples) {
   const mib = value => Number.isFinite(value) ? format.format(value / 1048576) + " MiB" : unknown;
   const storageDetail = Number.isFinite(latest.storage_available_bytes) && Number.isFinite(latest.storage_total_bytes)
     ? t("{free} vrij van {total}", {free: mib(latest.storage_available_bytes), total: mib(latest.storage_total_bytes)}) : "";
+  const tcpCard = (label, key) => {
+    const delta = latest.router_tcp_changes?.[key];
+    const total = latest.router_tcp?.[key];
+    const detail = Number.isFinite(delta) ? "Router-local TCP only"
+      : Number.isFinite(total) ? "Router TCP · totaal sinds herstart"
+        : latest.errors?.tcp_stats ?? "Wachten op de eerste TCP-meting.";
+    return [label, count(delta ?? total), "", detail];
+  };
   const cards = [
     ["OpenWrt-uitlezing", state(latest.reachable, "Beschikbaar", "Mislukt"),
       latest.reachable === false ? "danger" : "", latest.reachable === false ? "Controleer de routerverbinding en het OpenWrt-logboek." : ""],
@@ -2145,8 +2159,8 @@ function renderRouterHealth(samples) {
     ["WAN TX errors", count(latest.wan_changes?.tx_errors), latest.wan_changes?.tx_errors > 0 ? "warning" : ""],
     ["WAN RX drops", count(latest.wan_changes?.rx_dropped), ""],
     ["WAN TX drops", count(latest.wan_changes?.tx_dropped), ""],
-    ["Router TCP retransmissions", count(latest.router_tcp_changes?.RetransSegs), "", "Router-local TCP only"],
-    ["Router TCP resets", count(latest.router_tcp_changes?.EstabResets), "", "Router-local TCP only"],
+    tcpCard("Router TCP retransmissions", "RetransSegs"),
+    tcpCard("Router TCP resets", "EstabResets"),
     ["nlbwmon", state(latest.nlbwmon_running, "Actief", "Gestopt"), latest.nlbwmon_running === false ? "danger" : "",
       latest.nlbwmon_running === false ? "Controleer de service en de logs op je router." : ""],
   ];
@@ -2453,6 +2467,9 @@ function renderWifiHealth(data) {
   const time = timestamp => localTime.format(new Date(timestamp * 1000));
   const coverage = data.coverage;
   const notices = [data.display_zone];
+  if (data.log_error) notices.push(data.log_error);
+  if (data.successful_reads === 0) notices.push(t("Geen routerlogs ontvangen in deze periode."));
+  else if (!data.top.length) notices.push(t("Geen onderbrekingen gevonden in de ontvangen logs."));
   if (coverage.incomplete_hours) {
     notices.push(t("Uren met onvolledige logdekking") + " " + count(coverage.incomplete_hours));
   }
@@ -2509,8 +2526,7 @@ function renderWifiHealth(data) {
 async function loadWifiHealth() {
   const id = ++wifiHealthRequest;
   const results = el("wifi-health-results");
-  results.hidden = true;
-  el("wifi-health-status").textContent = t("Wifi-geschiedenis wordt opgehaald.");
+  if (results.hidden) el("wifi-health-status").textContent = t("Wifi-geschiedenis wordt opgehaald.");
   const current = () => id === wifiHealthRequest && kind === "health" && healthDevice.value !== "modem";
   try {
     const response = await fetch("./api/wifi-health?hours=" + wifiHealthPeriod.value);
@@ -2524,7 +2540,13 @@ async function loadWifiHealth() {
   }
 }
 
-wifiHealthPeriod.addEventListener("change", loadWifiHealth);
+wifiHealthPeriod.addEventListener("change", () => {
+  el("wifi-health-results").hidden = true;
+  loadWifiHealth();
+});
+el("health-panel").querySelector('a[href="#health-read-errors"]').addEventListener("click", () => {
+  el("health-read-errors").open = true;
+});
 
 async function loadRouterHealth() {
   const id = ++healthRequest;
@@ -3175,9 +3197,47 @@ if (!embeddedCard && !shared && document.defaultView) {
   }
   const more=document.createElement("button");
   more.classList.add("btn");more.type="button";more.textContent=labels[1];
-  more.setAttribute("aria-controls","dashboard-nav");
+  const mobileMenu = document.createElement("dialog");
+  mobileMenu.id = "mobile-menu";
+  mobileMenu.setAttribute("aria-label", labels[0]);
+  const closeMenu = document.createElement("button");
+  closeMenu.type = "button";
+  closeMenu.className = "btn mobile-menu-close";
+  closeMenu.textContent = t("Sluiten");
+  mobileMenu.append(closeMenu);
+  const navPosition = document.createComment("dashboard navigation");
+  nav.before(navPosition);
+  root.append(mobileMenu);
+  more.setAttribute("aria-controls","mobile-menu");
+  more.setAttribute("aria-haspopup","dialog");
   more.setAttribute("aria-expanded","false");
-  more.addEventListener("click",()=>more.setAttribute("aria-expanded",String(root.classList.toggle("mobile-menu-open"))));
+  const restoreNav = () => {
+    navPosition.after(nav);
+    more.setAttribute("aria-expanded", "false");
+  };
+  const dismissMenu = () => {
+    mobileMenu.close();
+    restoreNav();
+  };
+  more.addEventListener("click", () => {
+    mobileMenu.append(nav);
+    mobileMenu.showModal();
+    more.setAttribute("aria-expanded", "true");
+  });
+  closeMenu.addEventListener("click", dismissMenu);
+  mobileMenu.addEventListener("cancel", event => {
+    event.preventDefault();
+    dismissMenu();
+  });
+  mobileMenu.addEventListener("click", event => {
+    if (event.target !== mobileMenu) return;
+    const rect = mobileMenu.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) dismissMenu();
+  });
+  storage.matchMedia?.("(min-width:1000px)").addEventListener?.("change", event => {
+    if (event.matches && mobileMenu.open) dismissMenu();
+  });
   mobile.append(more);root.append(mobile);
   function syncNav(){
     const settings=!settingsPage.hidden;
@@ -3187,12 +3247,11 @@ if (!embeddedCard && !shared && document.defaultView) {
   }
   nav.addEventListener("click",event=>{
     if(event.target.closest("button")){
-      root.classList.remove("mobile-menu-open");
-      more.setAttribute("aria-expanded","false");
+      if (mobileMenu.open) dismissMenu();
       syncNav();
+      root.scrollIntoView?.({block: "start", behavior: "instant"});
     }
   });
-  mobile.addEventListener("click",()=>{more.setAttribute("aria-expanded",String(root.classList.contains("mobile-menu-open")));syncNav();});
   syncNav();
   const iconNames={host:"dashboard",app:"apps",peer:"world",device:"devices",compare:"arrows-exchange",live:"activity",stability:"network",health:"activity",budget:"database",backup:"database"};
   fetch("./tabler-icons.json").then(response=>{if(!response.ok)throw Error("Icons unavailable");return response.json();}).then(icons=>{

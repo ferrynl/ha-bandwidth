@@ -238,7 +238,13 @@ body[data-dashboard-card] #dashboard-nav,body[data-dashboard-card] #dashboard-pa
 @media(max-width:999px){
  .app-shell{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
  .app-shell #dashboard-nav{display:none}
- .app-shell.mobile-menu-open #dashboard-nav{display:grid;position:fixed;bottom:calc(70px + env(safe-area-inset-bottom));left:8px;right:8px;max-height:65vh;overflow:auto;z-index:20;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+ #mobile-menu{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:85dvh;
+   overflow:auto;overscroll-behavior:contain;padding:12px 12px calc(12px + env(safe-area-inset-bottom));
+   color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:12px 12px 0 0}
+ #mobile-menu::backdrop{background:#0008}
+ #mobile-menu #dashboard-nav{display:grid;grid-template-columns:1fr;margin:0;gap:4px}
+ #mobile-menu .mobile-menu-close{margin:0 0 8px;min-height:44px}
+ body:has(#mobile-menu[open]){overflow:hidden}
  .app-shell .mobile-navigation{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;z-index:19;background:var(--panel);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:4px}
  .mobile-navigation button{font-size:clamp(.65rem,2.4vw,.9rem);min-height:48px;padding:4px;overflow-wrap:anywhere}
 }
@@ -373,3 +379,9 @@ body[data-dashboard-card] .overview-heading{display:none}
 
 #budget-summary{margin-block:1rem}
 #budget-details .stability-charts{max-width:56rem}
+
+.health-shortcuts{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin-block:.5rem 1rem}
+.health-shortcuts a{color:var(--text);text-decoration:underline;padding-block:.4rem}
+#wifi-health-heading,#health-overview-heading,#health-read-errors{scroll-margin-block-start:1rem}
+#wifi-health-results :is(th,td){white-space:normal}
+#wifi-health-metrics td{min-width:5rem}
