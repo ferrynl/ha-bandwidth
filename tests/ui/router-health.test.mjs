@@ -99,3 +99,43 @@ test("Gezondheid switches between router and modem and plots signed radio values
   assert.equal(get("health-results").hidden, false);
   window.close();
 });
+
+test("wifi health shows named interruptions, band series, coverage and the 30-day selector", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const mac = "01:23:45:67:89:ab";
+  const device = {name: "Telefoon", mac, problem: 2, unknown: 0, inactive: 1};
+  const calls = [];
+  const metric = {during: 25, other: 0, during_count: 2, other_count: 5};
+  const {window, get} = await mountPage("nl", path => {
+    if (path.includes("/api/traffic")) return trafficReply;
+    if (path.includes("/api/router-health")) return {configured: true, samples: [{timestamp: now}]};
+    if (!path.includes("/api/wifi-health")) return;
+    calls.push(path);
+    return {
+      display_zone: "Europe/Amsterdam",
+      coverage: {incomplete_hours: 1, unavailable_samples: 1, undated_messages: 0, clock_warnings: 1},
+      timezone: {offset_minutes: 0, skew_seconds: 0, estimated: false},
+      devices: [device], top: [device],
+      events: [{...device, kind: "problem", band: "5g", interface: "phy1-ap0", timestamp: now, messages: 3}],
+      metrics: {cpu_pct: metric, memory_pct: metric, jitter_ms: metric, loss_pct: metric},
+      hours: [{timestamp: now - 3600, "2g": 1, "5g": 0}, {timestamp: now, "2g": null, "5g": 2}],
+    };
+  });
+
+  window.document.querySelector('[data-kind="health"]').click();
+  await wait();
+  assert.equal(get("wifi-health-results").hidden, false);
+  assert.match(get("wifi-health-status").textContent, /onvolledige logdekking 1.*UTC\+00:00/);
+  const chart = get("health-wifi-interruptions");
+  assert.ok(chart.querySelector('[data-stability-series="wifi_2g"]'));
+  assert.ok(chart.querySelector('[data-stability-series="wifi_5g"]'));
+  assert.match(chart.textContent, /2,4 GHz.*5 GHz/);
+  assert.match(get("wifi-health-top").textContent, /Telefoon.*201/);
+  assert.match(get("wifi-health-events").textContent, /Telefoon.*phy1-ap0.*Verbindingsprobleem3/);
+  assert.match(get("wifi-health-metrics").textContent, /Pakketverlies naar router25 % \(2\)0 % \(5\)/);
+  get("wifi-health-period").value = "720";
+  get("wifi-health-period").dispatchEvent(new window.Event("change"));
+  await wait();
+  assert.deepEqual(calls, ["./api/wifi-health?hours=24", "./api/wifi-health?hours=720"]);
+  window.close();
+});

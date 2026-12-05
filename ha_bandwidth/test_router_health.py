@@ -168,3 +168,94 @@ class HealthTests(unittest.TestCase):
             monitor.Dashboard.do_GET(request)
         payload = json.loads(request.reply.call_args.args[0])
         self.assertEqual(payload, {"configured": False, "samples": []})
+
+
+class WifiHealthTests(unittest.TestCase):
+    def test_api_reads_wifi_history_and_rejects_an_unsupported_period(self):
+        import json
+        from unittest.mock import Mock, patch
+
+        import monitor
+
+        request = Mock(path="/api/wifi-health?hours=720", client_address=("127.0.0.1", 1))
+        monitor.Dashboard.do_GET(request)
+        request.send_error.assert_called_once_with(403)
+        request.client_address = ("172.30.32.2", 1)
+        request.path = "/api/wifi-health?hours=6"
+        monitor.Dashboard.do_GET(request)
+        self.assertEqual(request.send_json_error.call_args.args[0], 400)
+
+        request.path = "/api/wifi-health?hours=720"
+        db = sqlite3.connect(":memory:")
+        router_health.initialize(db)
+        now = int(time.time())
+        router_health.store(db, {"timestamp": now - 20 * 86400, "wifi_seen": {"01:23:45:67:89:ab": "Telefoon"},
+                                 "wifi_log": {"clock": None, "events": []}})
+        with patch.object(monitor, "database", return_value=db):
+            monitor.Dashboard.do_GET(request)
+        payload = json.loads(request.reply.call_args.args[0])
+        self.assertEqual(payload["display_zone"], monitor.ZONE.key)
+        self.assertEqual(payload["devices"][0]["name"], "Telefoon")
+        self.assertEqual(len(payload["hours"]), 721)
+
+    def test_timezone_names_bands_and_grouping_across_log_reads(self):
+        from zoneinfo import ZoneInfo
+        from wifi_health import report
+
+        now = int(datetime(2026, 12, 5, 12, 15, tzinfo=timezone.utc).timestamp())
+        mac = "01:23:45:67:89:ab"
+        router = Router()
+        call = router.call
+        logs = [
+            f"Sat Dec  5 12:14:00 2026 daemon.info hostapd: phy1-ap0: AP-STA-DISCONNECTED {mac}",
+            f"Sat Dec  5 12:14:02 2026 daemon.info hostapd: phy1-ap0: STA {mac} IEEE 802.11: deauthenticated due to inactivity",
+            f"Sat Dec  5 12:14:05 2026 daemon.info hostapd: phy1-ap0: AP-STA-CONNECTED {mac}",
+            f"Sat Dec  5 12:14:10 2026 daemon.info hostapd: phy1-ap0: STA {mac} IEEE 802.11: group key handshake failed",
+            f"Sat Dec  5 12:14:12 2026 daemon.info hostapd: phy1-ap0: AP-STA-DISCONNECTED {mac}",
+        ]
+        lines = logs[:1]
+
+        def rpc(url, session, obj, method, params):
+            if (obj, method) == ("file", "exec"):
+                return {"code": 0, "stdout": "\n".join(lines)}
+            payload = call(url, session, obj, method, params)
+            if (obj, method) == ("system", "info"):
+                payload.update(localtime=now, unixtime=now)
+            return payload
+
+        from unittest.mock import patch
+        router.call = rpc
+        options = {"diagnostics": False, "timezone": ZoneInfo("Europe/Amsterdam"),
+                   "hosts": {"192.168.1.3": {"mac": mac, "name": "Telefoon"}}}
+        wifi = {"bands": {"phy1-ap0": "5g"}}
+        with patch("router_health.time.time", return_value=now - 60):
+            first = router_health.sample(router, wifi, **options)
+        lines.extend(logs[1:])
+        with patch("router_health.time.time", return_value=now):
+            second = router_health.sample(router, wifi, **options, log_cursor=first["log_cursor"])
+        self.assertEqual(len(second["wifi_log"]["events"]), 4)
+        self.assertEqual(second["log_details"][0]["device_name"], "Telefoon")
+        second.update(cpu_pct=60, memory_pct=40, connectivity={"router_loss_pct": 25, "router_jitter_ms": 3})
+        summary = report([first, second], now - 60, now)
+        self.assertTrue(summary["timezone"]["zone_differs"])
+        self.assertEqual(summary["top"], [{"mac": mac, "name": "Telefoon", "problem": 1, "unknown": 0, "inactive": 1}])
+        self.assertEqual([event["messages"] for event in summary["events"]], [2, 2])
+        self.assertEqual(summary["hours"][0]["5g"], 1)
+        self.assertEqual(summary["hours"][0]["2g"], 0)
+        self.assertEqual(summary["metrics"]["loss_pct"]["during"], 25)
+        self.assertEqual(summary["events"][0]["timestamp"], now - 50)
+
+    def test_gaps_and_unknown_timestamps_do_not_create_hourly_zeros(self):
+        from wifi_health import report
+
+        start = 3600
+        event = {"timestamp": None, "mac": "01:23:45:67:89:ab", "name": None,
+                 "interface": "phy0-ap0", "kind": "unknown", "band": "2g"}
+        samples = [{"timestamp": start, "log_events": {}},
+                   {"timestamp": start + 3600, "wifi_log": {"clock": None, "events": [event], "gap": True}}]
+        summary = report(samples, start, start + 3600)
+        self.assertEqual(summary["coverage"], {"incomplete_hours": 2, "unavailable_samples": 1,
+                                             "clock_warnings": 1, "undated_messages": 1})
+        self.assertTrue(all(hour["2g"] is None for hour in summary["hours"]))
+        self.assertTrue(summary["events"][0]["undated"])
+        self.assertEqual(summary["top"][0]["unknown"], 1)

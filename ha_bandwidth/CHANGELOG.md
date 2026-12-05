@@ -1,3 +1,9 @@
+## 0.30.0
+
+- Wifi-stabiliteit per apparaat over 24 uur, 7 dagen en 30 dagen, met herkenbare apparaatnamen en een top 10.
+- Uurgrafieken per radioband. Dubbele wifi-meldingen vormen één onderbreking en inactiviteit telt apart.
+- Vergelijk CPU, geheugen, routerjitter en pakketverlies rond onderbrekingen. Signaleer loggaten en tijdzoneverschillen.
+
 ## 0.29.0
 
 - Uitgebreide routerlogs, ubus-foutdetails en storingstijdlijn.
