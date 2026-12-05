@@ -196,6 +196,44 @@
           <tbody id="health-wifi-groups"></tbody>
         </table>
       </div>
+      <section aria-labelledby="wifi-health-heading">
+        <h3 id="wifi-health-heading">Wifi-stabiliteit per apparaat</h3>
+        <label for="wifi-health-period">Periode wifi-stabiliteit</label>
+        <select id="wifi-health-period" class="form-select">
+          <option value="24">24 uur</option><option value="168">7 dagen</option><option value="720">30 dagen</option>
+        </select>
+        <p id="wifi-health-status" role="status"></p>
+        <div id="wifi-health-results" hidden>
+          <div class="stability-charts">
+            <figure><figcaption>Wifi-onderbrekingen per uur</figcaption><button class="btn" type="button" data-expand-chart="health-wifi-interruptions">Vergroten</button><div id="health-wifi-interruptions"></div></figure>
+          </div>
+          <h4>Top 10 instabiele apparaten</h4>
+          <div class="table-scroll"><table class="table table-vcenter">
+            <thead><tr><th>Apparaat</th><th>Verbindingsprobleem</th><th>Oorzaak onbekend</th><th>Inactiviteit</th></tr></thead>
+            <tbody id="wifi-health-top"></tbody>
+          </table></div>
+          <details>
+            <summary>Alle waargenomen wifi-apparaten</summary>
+            <div class="table-scroll"><table class="table table-vcenter">
+              <thead><tr><th>Apparaat</th><th>Verbindingsprobleem</th><th>Oorzaak onbekend</th><th>Inactiviteit</th></tr></thead>
+              <tbody id="wifi-health-devices"></tbody>
+            </table></div>
+          </details>
+          <h4>Routermetingen rond onderbrekingen</h4>
+          <p>Gemiddelden van metingen binnen twee minuten van een onderbreking en van de overige beschikbare metingen.</p>
+          <div class="table-scroll"><table class="table table-vcenter">
+            <thead><tr><th>Meting</th><th>Rond onderbrekingen</th><th>Overige metingen</th></tr></thead>
+            <tbody id="wifi-health-metrics"></tbody>
+          </table></div>
+          <details>
+            <summary>Recente wifi-loggebeurtenissen</summary>
+            <div class="table-scroll"><table class="table table-vcenter">
+              <thead><tr><th>Tijd</th><th>Apparaat</th><th>Radio</th><th>Classificatie</th><th>Logregels</th><th>CPU</th><th>Geheugen</th><th>Jitter</th><th>Pakketverlies</th></tr></thead>
+              <tbody id="wifi-health-events"></tbody>
+            </table></div>
+          </details>
+        </div>
+      </section>
       <h3>Storingstijdlijn</h3>
       <p id="health-log-status" role="status"></p>
       <ul id="health-events"></ul>

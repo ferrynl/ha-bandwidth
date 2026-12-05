@@ -40,6 +40,7 @@ class OpenWrt:
         self.device = ""
         self.uptime = None
         self.generation = 0
+        self.wifi_bands = {}
 
     def call(self, url, session, obj, method, params):
         payload = {"jsonrpc": "2.0", "id": 1, "method": "call", "params": [session, obj, method, params]}
@@ -149,7 +150,7 @@ class OpenWrt:
                 interfaces.setdefault(name, (None, None, None))
 
         bridge_ports = bridge_ports or {}
-        links, direct = {}, {}
+        links, direct, bands = {}, {}, {}
         for name, (ssid, band, radio_name) in interfaces.items():
             params = {"device": name}
             info = optional("iwinfo", "info", params)
@@ -166,6 +167,8 @@ class OpenWrt:
                     band = "5g"
                 elif 5925 <= freq < 7125:
                     band = "6g"
+            if band in ("2g", "5g", "6g") and not mesh:
+                bands[name] = band
             label = {"2g": "Wifi 2,4 GHz", "5g": "Wifi 5 GHz", "6g": "Wifi 6 GHz"}.get(band, "Wifi · band onbekend")
             ssid = info.get("ssid") or ssid or ""
             if mesh:
@@ -189,6 +192,7 @@ class OpenWrt:
                     radio.update({f"tx_{key}": value for key in ("retries", "failed", "packets")
                                   if type(value := tx.get(key)) is int and value >= 0})
                     direct[mac.lower()] = {**details, "wireless": radio} if radio else details
+        self.wifi_bands = bands
         return {**links, **direct}
 
     def bridge_ports(self):

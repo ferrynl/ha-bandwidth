@@ -3,6 +3,35 @@ export function mountDashboard(document, fetch, pageUrl, shared) {
 const locales = {nl: "nl-NL", en: "en-GB", es: "es-ES", de: "de-DE"};
 const translationColumn = {en: 0, es: 1, de: 2};
 const translations = new Map([
+  ["Wifi-stabiliteit per apparaat",["Wi-Fi stability by device", "Estabilidad wifi por dispositivo", "WLAN-Stabilität je Gerät"]],
+  ["Periode wifi-stabiliteit",["Wi-Fi reporting period", "Periodo de estabilidad wifi", "Zeitraum der WLAN-Stabilität"]],
+  ["Wifi-onderbrekingen per uur",["Wi-Fi interruptions per hour", "Interrupciones wifi por hora", "WLAN-Unterbrechungen pro Stunde"]],
+  ["Top 10 instabiele apparaten",["10 least stable devices", "Los 10 dispositivos menos estables", "Die 10 instabilsten Geräte"]],
+  ["Verbindingsprobleem",["Connection problem", "Problema de conexión", "Verbindungsproblem"]],
+  ["Oorzaak onbekend",["Unknown cause", "Causa desconocida", "Unbekannte Ursache"]],
+  ["Inactiviteit",["Inactivity", "Inactividad", "Inaktivität"]],
+  ["Alle waargenomen wifi-apparaten",["All observed Wi-Fi devices", "Todos los dispositivos wifi detectados", "Alle erkannten WLAN-Geräte"]],
+  ["Routermetingen rond onderbrekingen",["Router readings around interruptions", "Mediciones del router en torno a las interrupciones", "Routermesswerte rund um Unterbrechungen"]],
+  ["Gemiddelden van metingen binnen twee minuten van een onderbreking en van de overige beschikbare metingen.",["Averages for readings within two minutes of an interruption and for the other available readings.", "Promedios de las mediciones a menos de dos minutos de una interrupción y del resto de mediciones disponibles.", "Mittelwerte der Messungen innerhalb von zwei Minuten um eine Unterbrechung sowie der übrigen verfügbaren Messungen."]],
+  ["Meting",["Reading", "Medición", "Messwert"]],
+  ["Rond onderbrekingen",["Around interruptions", "En torno a las interrupciones", "Rund um Unterbrechungen"]],
+  ["Overige metingen",["Other readings", "Otras mediciones", "Übrige Messungen"]],
+  ["Recente wifi-loggebeurtenissen",["Recent Wi-Fi log events", "Eventos recientes del registro wifi", "Aktuelle WLAN-Protokollereignisse"]],
+  ["Classificatie",["Classification", "Clasificación", "Klassifizierung"]],
+  ["Logregels",["Log lines", "Líneas del registro", "Protokollzeilen"]],
+  ["Uren met onvolledige logdekking",["Hours with incomplete logs", "Horas con registros incompletos", "Stunden mit unvollständigen Protokollen"]],
+  ["Metingen zonder beschikbaar wifi-log",["Readings without Wi-Fi logs", "Mediciones sin registro wifi", "Messungen ohne WLAN-Protokoll"]],
+  ["Logregels zonder betrouwbare tijd",["Log lines without a reliable timestamp", "Líneas sin fecha y hora fiables", "Protokollzeilen ohne verlässlichen Zeitstempel"]],
+  ["Metingen met ontbrekende klok, afwijkende tijdzone of klokverschil",["Readings with missing clock, time zone mismatch or clock skew", "Mediciones sin reloj, con otra zona horaria o con desfase", "Messungen mit fehlender Uhrzeit, anderer Zeitzone oder Zeitabweichung"]],
+  ["geschat",["estimated", "estimado", "geschätzt"]],
+  ["Klokverschil",["Clock skew", "Desfase del reloj", "Zeitabweichung"]],
+  ["Geen onderbrekingen geregistreerd.",["No interruptions recorded.", "No se registraron interrupciones.", "Keine Unterbrechungen aufgezeichnet."]],
+  ["Geen apparaten waargenomen.",["No devices observed.", "No se detectaron dispositivos.", "Keine Geräte erkannt."]],
+  ["Tijd onbekend",["Unknown time", "Hora desconocida", "Unbekannte Uhrzeit"]],
+  ["Geen gebeurtenissen geregistreerd.",["No events recorded.", "No se registraron eventos.", "Keine Ereignisse aufgezeichnet."]],
+  ["Wifi-geschiedenis wordt opgehaald.",["Loading Wi-Fi history.", "Cargando el historial wifi.", "WLAN-Verlauf wird geladen."]],
+  ["Wifi-geschiedenis ophalen mislukt.",["Could not load Wi-Fi history.", "No se pudo cargar el historial wifi.", "WLAN-Verlauf konnte nicht geladen werden."]],
+  ["Band onbekend",["Unknown band", "Banda desconocida", "Unbekanntes Band"]],
   ["Mogelijke bufferbloat: internetlatentie stijgt tijdens dataverkeer; dit is geen bewijs van verzadiging.",["Possible bufferbloat: internet latency rises during traffic; this does not prove saturation.","Posible bufferbloat: aumenta la latencia durante el tráfico; no demuestra saturación.","Möglicher Bufferbloat: Internetlatenz steigt bei Datenverkehr; kein Nachweis einer Auslastung."]],
   ["Routerlog",["Router log","Registro del router","Routerprotokoll"]],
   ["Microsoft Graph HTTPS unavailable",["Microsoft Graph HTTPS unavailable","Microsoft Graph HTTPS no disponible","Microsoft Graph HTTPS nicht erreichbar"]],
@@ -1440,6 +1469,7 @@ const stabilityColors = {
   memory_available: "#65e1ad", router_ping_ms: "#76bbff", dns_ms: "#ce9bff", internet_tcp_ms: "#f4be68",
   insert_failed: "#ff906b", drop: "#76bbff", early_drop: "#f4be68", netlink_drops: "#ce9bff",
   wifi_clients: "#76bbff", wifi_weak: "#ff906b", load_one: "#ce9bff",
+  wifi_2g: "#76bbff", wifi_5g: "#f4be68", wifi_6g: "#65e1ad", wifi_unknown: "#ce9bff",
   router: "#65e1ad", cloudflare: "#76bbff", quad9: "#f4be68",
   doh: "#ce9bff", dot: "#ff96c1", ipv4_primary: "#ff8e76", ipv4_secondary: "#9ad8ef",
   ipv6_primary: "#cae578", ipv6_secondary: "#f4dad0",
@@ -1456,6 +1486,7 @@ const diagnosticNames = {modem_rssi: "RSSI", modem_rsrp: "RSRP", modem_nr_rsrp: 
   storage_available_bytes: "Beschikbaar", storage_used_bytes: "In gebruik", database_bytes: "Databasegrootte",
   memory_available: "Beschikbaar geheugen", router_ping_ms: "Routerping", dns_ms: "Systeem-DNS", internet_tcp_ms: "Internet (TCP 443)",
   insert_failed: "Mislukte toevoegingen", drop: "Drops", early_drop: "Vroegtijdige drops", netlink_drops: "Netfilter-netlinkdrops",
+  wifi_2g: "2,4 GHz", wifi_5g: "5 GHz", wifi_6g: "6 GHz", wifi_unknown: "Band onbekend",
   wifi_clients: "Wifi en mesh", wifi_weak: "Zwak signaal", load_one: "Systeembelasting", background_events: "Afwijking", traffic_down: "Download", traffic_up: "Upload"};
 const stabilityLabel = id => stabilityNames[id] ?? (diagnosticNames[id] ? t(diagnosticNames[id]) : "NextDNS " + dnsChartNames[id]);
 const chartModels = new Map();
@@ -2279,7 +2310,7 @@ function renderRouterHealth(samples) {
         details.append(summary);
         for (const record of records) {
           const line = document.createElement("div");
-          line.textContent = record.message;
+          line.textContent = record.device_name ? record.device_name + " · " + record.message : record.message;
           line.style.overflowWrap = "anywhere";
           details.append(line);
         }
@@ -2409,6 +2440,92 @@ function renderModemCharts(samples) {
     value => Number.isFinite(value) ? format.format(value) + " Mbit/s" : "—", chartPeak(speeds), timeline);
 }
 
+const wifiHealthPeriod = el("wifi-health-period");
+let wifiHealthRequest = 0;
+const wifiBands = {"2g": "2,4 GHz", "5g": "5 GHz", "6g": "6 GHz", unknown: "Band onbekend"};
+const wifiMetricLabels = {cpu_pct: ["CPU", "%"], memory_pct: ["Geheugen", "%"],
+  jitter_ms: ["Routerjitter", "ms"], loss_pct: ["Pakketverlies naar router", "%"]};
+
+function renderWifiHealth(data) {
+  const count = value => format.format(value);
+  const localTime = new Intl.DateTimeFormat(locale, {timeZone: data.display_zone,
+    month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset"});
+  const time = timestamp => localTime.format(new Date(timestamp * 1000));
+  const coverage = data.coverage;
+  const notices = [data.display_zone];
+  if (coverage.incomplete_hours) {
+    notices.push(t("Uren met onvolledige logdekking") + " " + count(coverage.incomplete_hours));
+  }
+  if (coverage.unavailable_samples) {
+    notices.push(t("Metingen zonder beschikbaar wifi-log") + " " + count(coverage.unavailable_samples));
+  }
+  if (coverage.undated_messages) {
+    notices.push(t("Logregels zonder betrouwbare tijd") + " " + count(coverage.undated_messages));
+  }
+  if (coverage.clock_warnings) {
+    notices.push(t("Metingen met ontbrekende klok, afwijkende tijdzone of klokverschil")
+      + " " + count(coverage.clock_warnings));
+  }
+  if (data.timezone) {
+    const {offset_minutes: offset, skew_seconds: skew, estimated} = data.timezone;
+    const sign = offset < 0 ? "−" : "+";
+    const absolute = Math.abs(offset);
+    const zone = "UTC" + sign + String(Math.floor(absolute / 60)).padStart(2, "0")
+      + ":" + String(absolute % 60).padStart(2, "0");
+    notices.push(t("Router") + " " + zone + (estimated ? " (" + t("geschat") + ")" : ""));
+    if (Math.abs(skew) > 60) notices.push(t("Klokverschil") + " " + skew + " s");
+  }
+  el("wifi-health-status").textContent = notices.join(" · ");
+
+  const series = Object.keys(wifiBands).map(band => ({
+    id: "wifi_" + band, values: data.hours.map(hour => hour[band]),
+  }));
+  stabilityChart("health-wifi-interruptions", "Wifi-onderbrekingen per uur", series,
+    data.hours.map(hour => time(hour.timestamp)), value => value == null ? "—" : count(value), Math.max(2, Math.ceil(chartPeak(series) / 2) * 2));
+
+  const deviceRows = devices => devices.map(row => diagnosticRow([
+    row.name === row.mac ? row.mac : row.name + " · " + row.mac,
+    count(row.problem), count(row.unknown), count(row.inactive),
+  ]));
+  el("wifi-health-top").replaceChildren(...(data.top.length ? deviceRows(data.top) :
+    [diagnosticRow([t("Geen onderbrekingen geregistreerd."), "—", "—", "—"])]));
+  el("wifi-health-devices").replaceChildren(...(data.devices.length ? deviceRows(data.devices) :
+    [diagnosticRow([t("Geen apparaten waargenomen."), "—", "—", "—"])]));
+  const value = (reading, unit) => Number.isFinite(reading) ? reading.toLocaleString(locale) + " " + unit : "—";
+  const cohort = (reading, unit, size) => size ? value(reading, unit) + " (" + count(size) + ")" : "—";
+  el("wifi-health-metrics").replaceChildren(...Object.entries(wifiMetricLabels).map(([key, [label, unit]]) => {
+    const row = data.metrics[key];
+    return diagnosticRow([t(label), cohort(row.during, unit, row.during_count), cohort(row.other, unit, row.other_count)]);
+  }));
+  const kinds = {problem: "Verbindingsprobleem", unknown: "Oorzaak onbekend", inactive: "Inactiviteit"};
+  el("wifi-health-events").replaceChildren(...(data.events.length ? data.events.map(event => diagnosticRow([
+    event.undated ? t("Tijd onbekend") : time(event.timestamp),
+    event.name === event.mac ? event.mac : event.name + " · " + event.mac,
+    event.interface + " · " + t(wifiBands[event.band ?? "unknown"]), t(kinds[event.kind]), count(event.messages),
+    ...Object.entries(wifiMetricLabels).map(([key, [, unit]]) => value(event.metrics?.[key], unit)),
+  ])) : [diagnosticRow([t("Geen gebeurtenissen geregistreerd."), "—", "—", "—", "—", "—", "—", "—", "—"])]));
+}
+
+async function loadWifiHealth() {
+  const id = ++wifiHealthRequest;
+  const results = el("wifi-health-results");
+  results.hidden = true;
+  el("wifi-health-status").textContent = t("Wifi-geschiedenis wordt opgehaald.");
+  const current = () => id === wifiHealthRequest && kind === "health" && healthDevice.value !== "modem";
+  try {
+    const response = await fetch("./api/wifi-health?hours=" + wifiHealthPeriod.value);
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    if (!current()) return;
+    renderWifiHealth(data);
+    results.hidden = false;
+  } catch {
+    if (current()) el("wifi-health-status").textContent = t("Wifi-geschiedenis ophalen mislukt.");
+  }
+}
+
+wifiHealthPeriod.addEventListener("change", loadWifiHealth);
+
 async function loadRouterHealth() {
   const id = ++healthRequest;
   const modem = healthDevice.value === "modem";
@@ -2433,6 +2550,7 @@ async function loadRouterHealth() {
       renderModemHealth(modemSamples);
     } else {
       renderRouterHealth(data.samples);
+      loadWifiHealth();
     }
   } catch {
     if (id !== healthRequest || kind !== "health") return;

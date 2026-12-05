@@ -73,16 +73,17 @@ def restore(connection, uploaded, rescue, previous):
                     f"SELECT COALESCE(MIN({expected}), 1), 0 FROM incoming.traffic_alerts"
                 ).fetchone()
             elif table in ("router_health", "modem_health"):
+                payload_limit = 98304 if table == "router_health" else 32768
                 valid = connection.execute(f"""
                     SELECT NOT EXISTS (
                         SELECT 1 FROM incoming.{identifier(table)} WHERE NOT CASE
                             WHEN typeof(timestamp) = 'integer' AND timestamp BETWEEN 0 AND 253402300799
-                             AND typeof(payload) = 'text' AND length(payload) <= 32768 AND json_valid(payload)
+                             AND typeof(payload) = 'text' AND length(payload) <= ? AND json_valid(payload)
                             THEN json_type(payload) = 'object'
                              AND json_extract(payload, '$.timestamp') IS timestamp
                             ELSE 0 END
                     ), 0
-                """).fetchone()
+                """, (payload_limit,)).fetchone()
             elif table == "ipinfo_cache":
                 expected += " AND length(ip) BETWEEN 1 AND 45 AND length(asn) <= 250"
                 expected += " AND length(as_name) <= 250 AND length(as_domain) <= 250"

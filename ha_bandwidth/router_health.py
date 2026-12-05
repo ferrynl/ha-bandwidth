@@ -8,6 +8,9 @@ from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from http.client import HTTPException
+from zoneinfo import ZoneInfo
+
+import wifi_health
 
 from network_stability import health_connectivity
 from openwrt import AccessDenied, OpenWrt, ubus_url
@@ -71,10 +74,14 @@ def router_log_event(line):
     return None
 
 
+def log_overlap(fingerprints, previous):
+    return next((size for size in range(min(len(previous), len(fingerprints)), 0, -1)
+                 if previous[-size:] == fingerprints[:size]), 0)
+
+
 def log_window(lines, previous):
     fingerprints = [hashlib.sha256(line.encode()).hexdigest()[:24] for line in lines]
-    overlap = max((size for size in range(1, min(len(previous), len(fingerprints)) + 1)
-                   if previous[-size:] == fingerprints[:size]), default=0)
+    overlap = log_overlap(fingerprints, previous)
     events = {}
     for line in lines[overlap:]:
         event = router_log_event(line)
@@ -143,7 +150,7 @@ def tcp_counters(data):
             and (value := number(raw)) is not None}
 
 
-def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
+def sample(router, wifi=None, *, diagnostics=True, log_cursor=(), hosts=None, timezone=None):
     result = {"timestamp": int(time.time()), "reachable": None, "errors": {}}
     try:
         url = ubus_url(router.settings["openwrt_url"])
@@ -164,6 +171,7 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
         router.session = ""
         return result
     result["reachable"] = True
+    clock_observed = int(time.time())
 
     def read(key, obj, method, params):
         try:
@@ -242,10 +250,22 @@ def sample(router, wifi=None, *, diagnostics=True, log_cursor=()):
         result["log_cursor"], result["log_events"], result["log_gap"] = log_window(lines, list(log_cursor))
         previous = list(log_cursor)
         fingerprints = result["log_cursor"]
-        overlap = max((size for size in range(1, min(len(previous), len(fingerprints)) + 1)
-                       if previous[-size:] == fingerprints[:size]), default=0)
-        result["log_details"] = [{"category": router_log_event(line), "message": line[:512]}
-                                 for line in lines[overlap:] if router_log_event(line)]
+        overlap = log_overlap(fingerprints, previous)
+        fresh_lines = lines[overlap:]
+        records = [None] * len(fresh_lines)
+        if timezone is not None:
+            clock, records = wifi_health.record_logs(fresh_lines, wifi or {}, hosts or {}, info,
+                                                    clock_observed, int(time.time()), timezone)
+            result["wifi_log"] = {"clock": clock, "events": [record for record in records if record],
+                                  "gap": not overlap and (bool(previous) or len(lines) == 50)}
+        result["log_details"] = []
+        for line, record in zip(fresh_lines, records):
+            category = router_log_event(line)
+            if category:
+                detail = {"category": category, "message": line[:512]}
+                if record and record["name"]:
+                    detail["device_name"] = record["name"]
+                result["log_details"].append(detail)
         result["log_matches"] = sum(router_log_event(line) == "nlbwmon" for line in lines)
     elif "log" not in result["errors"]:
         result["errors"]["log"] = "OpenWrt kon het logboek niet uitlezen."
@@ -312,12 +332,17 @@ def history(db, hours=24):
     samples = [json.loads(row[0]) for row in rows]
     for sample in samples:
         sample.pop("log_cursor", None)
+        sample.pop("wifi_log", None)
+        sample.pop("wifi_seen", None)
     return samples
 
 
-def monitor(database, settings, wifi_status):
+def monitor(database, settings, wifi_status, host_status):
     router = OpenWrt(settings)
     previous, details = {}, {}
+    timezone = ZoneInfo(settings.get("timezone", "Europe/Amsterdam"))
+    seen_hour = None
+    known_devices = {}
     pool = ThreadPoolExecutor(max_workers=7)
     cursor = []
     with closing(database()) as db:
@@ -334,7 +359,17 @@ def monitor(database, settings, wifi_status):
         try:
             diagnostics = started >= next_diagnostics
             probe = pool.submit(health_connectivity, settings["openwrt_url"], pool)
-            value = sample(router, wifi_status(), diagnostics=diagnostics, log_cursor=cursor)
+            wifi = wifi_status()
+            value = sample(router, wifi, diagnostics=diagnostics, log_cursor=cursor,
+                           hosts=host_status(), timezone=timezone)
+            hour = value["timestamp"] // 3600
+            if seen_hour != hour:
+                known_devices.clear()
+            if "wifi_clients" in value:
+                current = {row["mac"]: row["name"] if row["name"] != row["mac"] else None
+                           for row in wifi["devices"] if row.get("mac") and row["connection"].startswith("Wifi")}
+                value["wifi_seen"] = {mac: name for mac, name in current.items()
+                                      if mac not in known_devices or known_devices[mac] != name}
             value["connectivity"] = probe.result()
             next_cursor = value.setdefault("log_cursor", cursor)
             uptime, last_uptime = value.get("uptime"), previous.get("uptime")
@@ -371,6 +406,8 @@ def monitor(database, settings, wifi_status):
             with closing(database()) as db:
                 store(db, value)
             cursor = next_cursor
+            seen_hour = hour
+            known_devices.update(value.get("wifi_seen", {}))
         except (sqlite3.Error, TypeError, AttributeError, ValueError):
             logging.exception("OpenWrt-gezondheidsmeting mislukt")
         time.sleep(max(5, INTERVAL - (time.monotonic() - started)))

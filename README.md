@@ -67,6 +67,20 @@ mesh, WAN, kernel, conntrack en nlbwmon. De app leest per meetronde maximaal 50 
 ontdubbelt overlappende regels en bewaart tijdstip van uitlezen, categorie en aantal.
 Bij een vol venster zonder overlap toont de app een mogelijk loggat.
 
+Onder **Wifi-stabiliteit per apparaat** kies je 24 uur, 7 dagen of 30 dagen. De app koppelt
+OpenWrt-meldingen aan apparaatnamen via het MAC-adres en groepeert herhaalde meldingen van
+hetzelfde apparaat op dezelfde interface binnen 30 seconden. Een nieuwe associatie sluit de
+groep. Expliciete inactiviteit telt apart. Meldingen zonder duidelijk signaal over de oorzaak
+staan als onbekend vermeld. De top 10 sorteert eerst op verbindingsproblemen en daarna op
+onderbrekingen met onbekende oorzaak.
+
+De grafiek telt per uur de onderbrekingen met betrouwbare tijd, per bekende radioband. Uren
+met mogelijke loggaten geven alleen waargenomen aantallen. De app meldt het verschil tussen de
+routertijdzone en de dashboardtijdzone en markeert logregels waarvan de tijd niet betrouwbaar
+is. Apparaten en logdekking worden vanaf de eerste uitlezing met deze versie opgebouwd.
+De tabel vergelijkt CPU, geheugen, routerjitter en pakketverlies naar de router binnen twee
+minuten van onderbrekingen met de overige beschikbare metingen.
+
 De pagina toont wifi-clients per bekende radio en mesh-interface, plus zwak signaal,
 hertransmissies, zendfouten en wissels waar de driver die laat zien. Vanuit Home Assistant
 worden ook routerping, TCP 443 naar externe doelen en een systeem-DNS-opvraging gemeten.

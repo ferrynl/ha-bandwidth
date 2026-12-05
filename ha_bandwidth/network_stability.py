@@ -219,7 +219,7 @@ def measure_https(host):
 
 def health_connectivity(openwrt_url, pool):
     address = router_target(openwrt_url)
-    router = pool.submit(measure_ping, address, 1) if address else None
+    router = pool.submit(measure_ping, address, 4) if address else None
     internet = {name: pool.submit(measure_tcp_ms, address) for name, address in INTERNET.items()}
     dns = pool.submit(probe_dns, DNS_NAMES[0])
     microsoft = {name: pool.submit(measure_https, host) for name, host in
@@ -231,6 +231,8 @@ def health_connectivity(openwrt_url, pool):
                   key=times.__getitem__, default=None)
     return {"router_ping": None if ping is None else ping["received"] > 0,
             "router_ping_ms": None if ping is None else ping["avg_ms"],
+            "router_jitter_ms": None if ping is None else ping["jitter_ms"],
+            "router_loss_pct": None if ping is None else ping["loss_pct"],
             "internet_tcp": fastest is not None, "internet_tcp_ms": times.get(fastest),
             "internet_target": fastest, "dns": dns_ms is not None, "dns_ms": dns_ms,
             **{name + "_https_ms": result["ms"] if result else None for name, future in microsoft.items()

@@ -28,6 +28,7 @@ from app_settings import retention_days
 import rollup
 from self_traffic import SelfTraffic
 import router_health
+import wifi_health
 from migrations import migrate
 import adguard
 from csv_export import CSV_COLUMNS, csv_safe, csv_text
@@ -675,7 +676,10 @@ def collect():
                                f"{len(links)} LAN-, wifi- of mesh-aansluitingen gevonden")
             ROUTER_LINKS = links
             now = datetime.now(ZONE)
-            wifi_previous, WIFI_STATUS = wifi_diagnostics(links, ROUTER_HOSTS, wifi_previous, now)
+            wifi_previous, wifi_status = wifi_diagnostics(links, ROUTER_HOSTS, wifi_previous, now)
+            if openwrt:
+                wifi_status["bands"] = openwrt.wifi_bands
+            WIFI_STATUS = wifi_status
             if last_round is not None and started - last_round > 180:
                 previous = {}
             last_round = started
@@ -960,6 +964,20 @@ class Dashboard(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         url = urlsplit(self.path)
+        if url.path == "/api/wifi-health":
+            hours = parse_qs(url.query, keep_blank_values=True).get("hours", ["24"])
+            if hours not in (["24"], ["168"], ["720"]):
+                self.send_json_error(400, "Kies 24 uur, 7 dagen of 30 dagen.")
+                return
+            try:
+                with closing(database()) as db:
+                    data = wifi_health.history(db, int(hours[0]))
+            except sqlite3.Error:
+                logging.exception("Wifi-geschiedenis kon niet worden gelezen")
+                self.send_json_error(503, "Wifi-geschiedenis is tijdelijk niet beschikbaar.")
+                return
+            self.reply(json.dumps({**data, "display_zone": ZONE.key}).encode(), "application/json")
+            return
         if url.path in ("/api/router-health", "/api/modem-health"):
             hours = parse_qs(url.query, keep_blank_values=True).get("hours", ["24"])
             if hours not in (["6"], ["24"], ["168"]):
@@ -1309,7 +1327,8 @@ if __name__ == "__main__":
     threading.Thread(target=backup_scheduler, daemon=True).start()
     threading.Thread(target=collect, daemon=True).start()
     if OPENWRT_ENABLED:
-        threading.Thread(target=router_health.monitor, args=(database, SETTINGS, lambda: WIFI_STATUS), daemon=True).start()
+        threading.Thread(target=router_health.monitor, daemon=True,
+                         args=(database, SETTINGS, lambda: WIFI_STATUS, lambda: ROUTER_HOSTS)).start()
     threading.Thread(target=STABILITY.monitor, args=(SETTINGS.get("openwrt_url", ""), background_traffic), daemon=True).start()
     if SETTINGS.get("create_ha_dashboard", True):
         threading.Thread(target=provision_dashboard, daemon=True).start()
