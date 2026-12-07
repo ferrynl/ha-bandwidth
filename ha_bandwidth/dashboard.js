@@ -3250,18 +3250,13 @@ if (!embeddedCard && !shared && document.defaultView) {
   more.addEventListener("click", () => {
     mobileMenu.append(nav);
     mobileMenu.showModal();
+    mobileMenu.scrollTop = 0;
     more.setAttribute("aria-expanded", "true");
   });
   closeMenu.addEventListener("click", dismissMenu);
   mobileMenu.addEventListener("cancel", event => {
     event.preventDefault();
     dismissMenu();
-  });
-  mobileMenu.addEventListener("click", event => {
-    if (event.target !== mobileMenu) return;
-    const rect = mobileMenu.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right ||
-        event.clientY < rect.top || event.clientY > rect.bottom) dismissMenu();
   });
   storage.matchMedia?.("(min-width:1000px)").addEventListener?.("change", event => {
     if (event.matches && mobileMenu.open) dismissMenu();
