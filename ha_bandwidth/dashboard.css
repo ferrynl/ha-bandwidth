@@ -166,7 +166,9 @@ body[data-dashboard-card]:not([data-dashboard-card="shared"]) #shared-section{di
 #ha-setup-dialog::backdrop{background:rgba(0,0,0,.65)}
 #ha-setup-dialog li{margin-block:.75rem}
 #ha-setup-dialog li p{margin:.25rem 0}
-#ha-setup-dialog form{display:flex;gap:.5rem;flex-wrap:wrap}
+#ha-setup-dialog .section-head{margin-bottom:.55rem}
+#ha-setup-title{margin:0}
+#ha-setup-dialog form button{min-height:44px}
 
 /* Responsive near-realtime panel, shared by ingress and embedded dashboard. */
 .live-panel { margin-block: 1rem; }
@@ -236,16 +238,16 @@ body[data-dashboard-card] #dashboard-nav,body[data-dashboard-card] #dashboard-pa
 .source-navigation button{width:100%;text-align:start;min-height:44px}
 .mobile-navigation{display:none}
 @media(max-width:999px){
- .app-shell{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
  .app-shell #dashboard-nav{display:none}
- #mobile-menu{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:85dvh;
-   overflow:auto;overscroll-behavior:contain;padding:12px 12px calc(12px + env(safe-area-inset-bottom));
-   color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:12px 12px 0 0}
+ #mobile-menu{position:fixed;inset:0 0 auto;margin:0 auto;width:100%;max-width:32rem;max-height:min(80dvh,26rem);
+   overflow:auto;overscroll-behavior:contain;padding:12px;
+   color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:0 0 12px 12px}
+ #ha-setup-dialog{inset:12px 0 auto;margin:0 auto;max-height:min(80dvh,26rem)}
  #mobile-menu::backdrop{background:#0008}
  #mobile-menu #dashboard-nav{display:grid;grid-template-columns:1fr;margin:0;gap:4px}
  #mobile-menu .mobile-menu-close{margin:0 0 8px;min-height:44px}
  body:has(#mobile-menu[open]){overflow:hidden}
- .app-shell .mobile-navigation{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;z-index:19;background:var(--panel);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:4px}
+ .app-shell .mobile-navigation{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:sticky;top:0;z-index:19;background:var(--panel);border-bottom:1px solid var(--line);padding:4px var(--page-gutter);gap:4px}
  .mobile-navigation button{font-size:clamp(.65rem,2.4vw,.9rem);min-height:48px;padding:4px;overflow-wrap:anywhere}
 }
 body[data-theme=light]{color-scheme:light;--bg:#f4f6fa;--panel:#fff;--line:#cbd5e1;--text:#182433;--muted:#475569;--rx:#0967a4;--tx:#7042a8}
@@ -275,8 +277,6 @@ body[data-theme=light] :is(input,select,dialog,.language-bar select,#stability-p
 .mobile-navigation .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:.72rem}
 .mobile-navigation .nav-icon{margin:0}
 
-#health-overview article {display: grid; gap: .3rem; align-content: start;}
-#health-overview strong {font-size: 1.15rem;}
 .health-warning {color: var(--tblr-warning-text-emphasis, #ffd099);}
 .health-danger {color: var(--tblr-danger-text-emphasis, #ff9696);}
 .health-details {display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .4rem 1rem;}
@@ -336,7 +336,6 @@ body[data-dashboard-card] .overview-heading{display:none}
   .app-shell #dashboard-nav button .nav-icon{width:17px;height:17px;margin-inline-end:.28rem}
 }
 @media(max-width:999px){
-  body:not([data-dashboard-card]) main.app-shell{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   .app-shell .totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .app-shell .totals .card{min-height:135px;padding:14px}
 }
@@ -356,32 +355,75 @@ body[data-dashboard-card] .overview-heading{display:none}
   display:block;width:100%;max-width:none;margin-inline:0;padding:0;
   background:transparent;border:0;box-shadow:none;
 }
-#health-title{font-size:clamp(1.35rem,2vw,1.8rem);letter-spacing:-.02em}
-#health-overview{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
-#health-overview article,#health-panel figure,.app-shell .totals .card{
-  background:linear-gradient(155deg,color-mix(in srgb,var(--panel),var(--rx) 8%),var(--panel) 64%);
-  box-shadow:0 6px 16px #0002,inset 0 1px 0 #ffffff12;
+#health-title{margin:0;font-size:clamp(1.45rem,2.4vw,2rem);letter-spacing:-.02em}
+.health-header,.health-section-heading,.health-filters{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem 1rem
 }
-#health-overview article,#health-panel figure{padding:clamp(12px,1.4vw,20px)}
-#health-overview strong{font-size:clamp(1.25rem,2vw,1.75rem);line-height:1.2}
-#health-overview article>small{color:var(--muted)}
-#health-panel .stability-charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr))}
-#health-panel figcaption{font-size:1rem}
-#health-panel [data-expand-chart]{position:static;margin-top:.4rem;min-height:32px}
-#health-panel figcaption{padding-inline-end:0}
-#health-panel figure>div{min-width:0}
+.health-header{margin-bottom:1rem}
+#health-status{margin:.25rem 0 0;font-size:.875rem}
+#health-status:empty{display:none}
+.health-filter{display:grid;gap:.25rem;font-size:.825rem;font-weight:600;color:var(--muted)}
+.health-filter select{min-height:44px}
+.health-section{margin-block:1.75rem}
+.health-section h3{margin:0 0 .65rem;font-size:1.125rem}
+.health-section-heading{margin-bottom:.65rem}
+.health-section-heading h3{margin:0}
+.health-shortcuts{
+  display:flex;flex-wrap:wrap;gap:.25rem 1rem;border-block:1px solid var(--line);padding-block:.25rem
+}
+.health-shortcuts a{display:flex;align-items:center;min-height:44px;color:var(--text);text-underline-offset:.2em}
+.health-section h3[id]{scroll-margin-top:5rem}
+#health-primary-metrics,#modem-health-overview{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))
+}
+#health-panel .stability-overview article{
+  display:grid;align-content:start;gap:.35rem;background:var(--panel);padding:clamp(.65rem,1.3vw,1.1rem)
+}
+#health-panel .stability-overview h4{margin:0;font-size:.85rem;color:var(--muted)}
+#health-panel .stability-overview strong{font-size:clamp(1.05rem,2vw,1.5rem);line-height:1.25;overflow-wrap:anywhere}
+#health-panel small{color:var(--muted)}
+.health-metric-state{display:block;font-size:.75rem;font-weight:600;margin-top:.25rem}
+#health-panel .stability-charts{
+  grid-template-columns:minmax(0,1fr);margin:.65rem 0
+}
+@media(min-width:900px){
+  #health-panel .stability-charts:has(figure + figure){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+#health-panel figure{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:center;
+  gap:.35rem .65rem;background:var(--panel);padding:clamp(.65rem,1.3vw,1rem)
+}
+#health-panel figure>:is(div,small){grid-column:1 / -1;min-width:0}
+#health-panel figcaption{font-size:.95rem;padding-inline-end:0}
+#health-panel [data-expand-chart]{position:static;min-height:44px}
+.health-disclosure,#wifi-health-results details{
+  margin-top:.65rem;padding:0 .8rem;border:1px solid var(--line);border-radius:.65rem;background:var(--panel)
+}
+.health-disclosure>summary,#wifi-health-results details>summary{
+  padding-block:.7rem;min-height:44px;cursor:pointer;font-weight:600
+}
+.health-disclosure[open],#wifi-health-results details[open]{padding-bottom:.75rem}
+.health-disclosure>:last-child:not(summary){margin-bottom:0}
+.health-measurements{margin:0}
+.health-measurements>div{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;
+  padding:.55rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere
+}
+.health-measurements dd{margin:0}
+.health-measurements small{display:block}
 .health-chart-line{filter:drop-shadow(0 2px 2px #0007)}
 .health-chart-area{opacity:.12;pointer-events:none}
-
-.health-device-picker{display:flex;align-items:center;gap:.55rem;margin-inline-start:auto}
-#modem-health-overview article{display:grid;gap:.4rem}
-#modem-health-overview strong{font-size:clamp(1.15rem,2vw,1.55rem)}
+@media(max-width:999px){
+  .app-shell :is(#dashboard-page,#settings-page){padding-top:16px}
+}
+@media(max-width:480px){
+  #health-primary-metrics,#modem-health-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+  .health-header{align-items:flex-start;flex-direction:column}
+  .health-section{margin-block:1.25rem}
+}
 
 #budget-summary{margin-block:1rem}
 #budget-details .stability-charts{max-width:56rem}
 
-.health-shortcuts{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin-block:.5rem 1rem}
-.health-shortcuts a{color:var(--text);text-decoration:underline;padding-block:.4rem}
-#wifi-health-heading,#health-overview-heading,#health-read-errors{scroll-margin-block-start:1rem}
 #wifi-health-results :is(th,td){white-space:normal}
 #wifi-health-metrics td{min-width:5rem}

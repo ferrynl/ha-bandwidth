@@ -1,3 +1,9 @@
+## 0.30.2
+
+- Open het mobiele menu direct onder de kop. Ook in Home Assistant-ingress is het menu bereikbaar zonder op Home naar beneden te scrollen.
+- Zet de sluitknop van de Home Assistant-installatiecheck bovenaan, zodat het venster ook op mobiel direct te sluiten is.
+- Begin Gezondheid met zes kernmetingen en geef meetgeschiedenis, wifi-stabiliteit en diagnose een eigen sectie. Klap aanvullende metingen en grafieken uit wanneer je ze nodig hebt.
+
 ## 0.30.1
 
 - Open Meer als mobiel dialoogvenster en ga bij een menukeuze naar het begin van de pagina.
