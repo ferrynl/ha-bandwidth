@@ -1,3 +1,7 @@
+## 0.30.3
+
+- Open het mobiele menu Meer schermvullend. De opties staan in twee kolommen, zodat Gezondheid makkelijker bereikbaar is.
+
 ## 0.30.2
 
 - Open het mobiele menu direct onder de kop. Ook in Home Assistant-ingress is het menu bereikbaar zonder op Home naar beneden te scrollen.
