@@ -90,8 +90,9 @@ const path = require('node:path');
    await page.locator('[data-expand-chart="health-resources"]').click();
    await page.locator('#stability-chart-dialog[open]').waitFor();
    await page.locator('#stability-chart-close').click();
+   await page.locator('#stability-chart-dialog').waitFor({state:'hidden'});
    if(width<1000) {
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+    await page.evaluate(() => window.scrollTo({top: document.documentElement.scrollHeight / 2, behavior:'instant'}));
     assert(await page.evaluate(() => window.scrollY > 0));
     const more = page.locator('.mobile-navigation button').last();
     const box = await more.boundingBox();
