@@ -3,6 +3,13 @@ export function mountDashboard(document, fetch, pageUrl, shared) {
 const locales = {nl: "nl-NL", en: "en-GB", es: "es-ES", de: "de-DE"};
 const translationColumn = {en: 0, es: 1, de: 2};
 const translations = new Map([
+  ["Start",["Home","Inicio","Start"]],
+  ["Netwerk",["Network","Red","Netzwerk"]],
+  ["Meetgeschiedenis",["Measurement history","Historial de mediciones","Messverlauf"]],
+  ["Wifi-stabiliteit",["Wi-Fi stability","Estabilidad wifi","WLAN-Stabilität"]],
+  ["Diagnose",["Diagnostics","Diagnóstico","Diagnose"]],
+  ["Verbindingen en overige metingen",["Connections and other readings","Conexiones y otras mediciones","Verbindungen und weitere Messwerte"]],
+  ["Meer routergrafieken",["More router charts","Más gráficos del router","Weitere Routerdiagramme"]],
   ["Routeroverzicht",["Router overview","Vista general del router","Routerübersicht"]],
   ["Uitleesproblemen",["Read errors","Errores de lectura","Auslesefehler"]],
   ["Router TCP · totaal sinds herstart",["Router TCP · total since restart","TCP del router · total desde el reinicio","Router-TCP · Gesamtwert seit Neustart"]],
@@ -2131,7 +2138,7 @@ function renderRouterHealth(samples) {
         : latest.errors?.tcp_stats ?? "Wachten op de eerste TCP-meting.";
     return [label, count(delta ?? total), "", detail];
   };
-  const cards = [
+  const primaryMetrics = [
     ["OpenWrt-uitlezing", state(latest.reachable, "Beschikbaar", "Mislukt"),
       latest.reachable === false ? "danger" : "", latest.reachable === false ? "Controleer de routerverbinding en het OpenWrt-logboek." : ""],
     ...healthMetrics.map(([field, label, warn, critical, advice]) => {
@@ -2143,6 +2150,9 @@ function renderRouterHealth(samples) {
       return [label, Number.isFinite(value) ? percent(value) : unknown, severity,
         [detail, severity ? t(advice) : ""].filter(Boolean).join(" · ")];
     }),
+    ["WAN", state(latest.wan_up, "Beschikbaar", "Mislukt"), latest.wan_up === false ? "danger" : "", latest.wan_device],
+  ];
+  const otherMetrics = [
     ...connectivityChecks.map(([field, label, warning, timing]) => {
       const status = latest.connectivity?.[field];
       const time = latest.connectivity?.[timing];
@@ -2154,7 +2164,6 @@ function renderRouterHealth(samples) {
     }),
     ["Wifi- en mesh-apparaten", count(latest.wifi_clients), latest.wifi_weak ? "warning" : "",
       Number.isFinite(latest.wifi_weak) ? count(latest.wifi_weak) + " / " + count(latest.wifi_signal_count) + " " + t("met signaal van −75 dBm of zwakker") : ""],
-    ["WAN", state(latest.wan_up, "Beschikbaar", "Mislukt"), latest.wan_up === false ? "danger" : "", latest.wan_device],
     ["WAN RX errors", count(latest.wan_changes?.rx_errors), latest.wan_changes?.rx_errors > 0 ? "warning" : ""],
     ["WAN TX errors", count(latest.wan_changes?.tx_errors), latest.wan_changes?.tx_errors > 0 ? "warning" : ""],
     ["WAN RX drops", count(latest.wan_changes?.rx_dropped), ""],
@@ -2164,23 +2173,44 @@ function renderRouterHealth(samples) {
     ["nlbwmon", state(latest.nlbwmon_running, "Actief", "Gestopt"), latest.nlbwmon_running === false ? "danger" : "",
       latest.nlbwmon_running === false ? "Controleer de service en de logs op je router." : ""],
   ];
-  el("health-overview").replaceChildren(...cards.map(([label, value, severity, detail]) => {
-    const card = document.createElement("article");
-    const heading = document.createElement("small");
-    heading.textContent = t(label);
+  function metricReading(value, severity) {
     const reading = document.createElement("strong");
     reading.textContent = stale ? unknown : value;
     if (!stale && severity) {
       reading.className = "health-" + severity;
-      reading.textContent += " · " + t(severity === "danger" ? "Kritiek" : "Waarschuwing");
+      const badge = document.createElement("span");
+      badge.className = "health-metric-state";
+      badge.textContent = t(severity === "danger" ? "Kritiek" : "Waarschuwing");
+      reading.append(badge);
     }
-    card.append(heading, reading);
+    return reading;
+  }
+
+  el("health-primary-metrics").replaceChildren(...primaryMetrics.map(([label, value, severity, detail]) => {
+    const card = document.createElement("article");
+    const heading = document.createElement("h4");
+    heading.textContent = t(label);
+    card.append(heading, metricReading(value, severity));
     if (!stale && detail) {
       const note = document.createElement("small");
       note.textContent = t(detail);
       card.append(note);
     }
     return card;
+  }));
+  el("health-other-metrics").replaceChildren(...otherMetrics.map(([label, value, severity, detail]) => {
+    const row = document.createElement("div");
+    const term = document.createElement("dt");
+    const description = document.createElement("dd");
+    term.textContent = t(label);
+    description.append(metricReading(value, severity));
+    if (!stale && detail) {
+      const note = document.createElement("small");
+      note.textContent = t(detail);
+      description.append(note);
+    }
+    row.append(term, description);
+    return row;
   }));
   el("health-status").textContent = (stale ? t("De laatst ontvangen meting is verouderd.") + " " : "")
     + stabilityTime.format(new Date(latest.timestamp * 1000));
@@ -2544,10 +2574,6 @@ wifiHealthPeriod.addEventListener("change", () => {
   el("wifi-health-results").hidden = true;
   loadWifiHealth();
 });
-el("health-panel").querySelector('a[href="#health-read-errors"]').addEventListener("click", () => {
-  el("health-read-errors").open = true;
-});
-
 async function loadRouterHealth() {
   const id = ++healthRequest;
   const modem = healthDevice.value === "modem";
@@ -3187,12 +3213,14 @@ if (!embeddedCard && !shared && document.defaultView) {
   const mobile = document.createElement("nav");
   mobile.className="mobile-navigation";
   mobile.setAttribute("aria-label",labels[0]);
-  for(const key of ["host","device","live","stability"]){
-    const original=nav.querySelector('[data-kind="'+key+'"]');
-    const button=document.createElement("button");
-    button.type="button"; button.textContent=original.textContent;
-    button.dataset.mobileKind=key; button.classList.add("btn");
-    button.addEventListener("click",()=>original.click());
+  for (const [key, label] of [["host", "Start"], ["device", "Apparaten"], ["live", "Live"], ["stability", "Netwerk"]]) {
+    const original = nav.querySelector('[data-kind="' + key + '"]');
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = t(label);
+    button.dataset.mobileKind = key;
+    button.classList.add("btn");
+    button.addEventListener("click", () => original.click());
     mobile.append(button);
   }
   const more=document.createElement("button");
@@ -3238,7 +3266,8 @@ if (!embeddedCard && !shared && document.defaultView) {
   storage.matchMedia?.("(min-width:1000px)").addEventListener?.("change", event => {
     if (event.matches && mobileMenu.open) dismissMenu();
   });
-  mobile.append(more);root.append(mobile);
+  mobile.append(more);
+  header.after(mobile);
   function syncNav(){
     const settings=!settingsPage.hidden;
     for(const button of mobile.querySelectorAll("[data-mobile-kind]")){
