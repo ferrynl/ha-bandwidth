@@ -967,8 +967,8 @@ class Dashboard(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path == "/api/security-center/export":
             version = next((line.partition(":")[2].strip().strip('"') for line in (ROOT / "config.yaml").read_text().splitlines() if line.startswith("version:")), None)
-            report = export_report(app="HA Bandwidth", version=version)
-            self.reply(json.dumps(report, indent=2).encode(), "application/json", filename="ha-bandwidth-security.json")
+            security_report = export_report(app="HA Bandwidth", version=version)
+            self.reply(json.dumps(security_report, indent=2).encode(), "application/json", filename="ha-bandwidth-security.json")
             return
         if url.path == "/api/wifi-health":
             hours = parse_qs(url.query, keep_blank_values=True).get("hours", ["24"])
