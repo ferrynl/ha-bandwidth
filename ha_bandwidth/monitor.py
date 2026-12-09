@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 import app_settings
+from security_center import export_report
 from app_settings import retention_days
 import rollup
 from self_traffic import SelfTraffic
@@ -964,6 +965,11 @@ class Dashboard(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         url = urlsplit(self.path)
+        if url.path == "/api/security-center/export":
+            version = next((line.partition(":")[2].strip().strip('"') for line in (ROOT / "config.yaml").read_text().splitlines() if line.startswith("version:")), None)
+            security_report = export_report(app="HA Bandwidth", version=version)
+            self.reply(json.dumps(security_report, indent=2).encode(), "application/json", filename="ha-bandwidth-security.json")
+            return
         if url.path == "/api/wifi-health":
             hours = parse_qs(url.query, keep_blank_values=True).get("hours", ["24"])
             if hours not in (["24"], ["168"], ["720"]):

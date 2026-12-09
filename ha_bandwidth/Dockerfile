@@ -15,6 +15,7 @@ RUN apk add --no-cache curl iproute2 iputils-ping tzdata \
     && apk del .zyxel-build
 WORKDIR /app
 COPY config.yaml monitor.py router_health.py wifi_health.py self_traffic.py migrations.py app_settings.py rollup.py adguard.py budget.py periods.py topology.py ipinfo.py csv_export.py live_monitor.py network_stability.py nextdns_probe.py ha_mqtt.py ha_dashboard.py lovelace.json lovelace-legacy.json lovelace-card.js destinations.py modem.py openwrt.py storage_backup.py dashboard.html dashboard.js dashboard.css ./
+COPY security_center ./security_center
 COPY --from=ui-assets /ui/tabler.css /ui/tabler-icons.json /app/
 COPY TABLER-LICENSE TABLER-ICONS-LICENSE /app/
 ENV PYTHONUNBUFFERED=1
