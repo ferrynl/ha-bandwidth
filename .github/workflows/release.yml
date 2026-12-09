@@ -2,17 +2,69 @@ name: Publiceer HA-Bandwidth-versie
 on:
   push:
     branches: [main]
-    paths: [ha_bandwidth/config.yaml]
+    paths: [ha_bandwidth/config.yaml, .github/workflows/release.yml]
   workflow_dispatch:
 permissions:
   contents: write
+  packages: write
 concurrency:
   group: ha-bandwidth-release
 jobs:
   validate:
     uses: ./.github/workflows/validate.yml
-  release:
+  images:
     needs: validate
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read version
+        run: |
+          version=$(sed -nE 's/^version: "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' ha_bandwidth/config.yaml)
+          test -n "$version"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build native container
+        run: docker build --pull --label org.opencontainers.image.source=https://github.com/ferrynl/ha-bandwidth --label io.hass.type=addon --label io.hass.version="$APP_VERSION" --label io.hass.arch="${{ matrix.arch }}" -t bandwidth-native:test ha_bandwidth
+      - name: Test the exact container
+        run: bash .github/scripts/smoke-test.sh bandwidth-native:test
+      - name: Security scan
+        uses: aquasecurity/trivy-action@0.35.0
+        with:
+          version: 'v0.77.0'
+          image-ref: bandwidth-native:test
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Publish and verify public image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/ferrynl/ha-bandwidth-${ARCH}:${APP_VERSION}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag bandwidth-native:test "$image"
+          docker push "$image"
+          docker logout ghcr.io
+          docker image rm "$image"
+          docker --config "$(mktemp -d)" pull "$image"
+          test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "$(if [ "$ARCH" = aarch64 ]; then echo arm64; else echo amd64; fi)"
+  release:
+    needs: [validate, images]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

@@ -1,3 +1,7 @@
+## 0.30.5
+
+- Download vooraf gebouwde, geteste AMD64- en ARM64-containers; geen lokale Docker-build meer bij updates.
+
 ## 0.30.4
 
 - Voeg een lokale Security Center-diagnose-export toe aan Gezondheid, via de bestaande ingress-beveiliging.
