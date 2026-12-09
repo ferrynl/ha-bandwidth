@@ -1,3 +1,8 @@
+## 0.30.4
+
+- Voeg een lokale Security Center-diagnose-export toe aan Gezondheid, via de bestaande ingress-beveiliging.
+- Herstel de rapportagefunctie; ontbrekende CVE- en lokale controles worden als onbekend weergegeven.
+
 ## 0.30.3
 
 - Open het mobiele menu Meer schermvullend. De opties staan in twee kolommen, zodat Gezondheid makkelijker bereikbaar is.
