@@ -33,6 +33,7 @@ with sqlite3.connect("/data/bandwidth.sqlite3") as db:
     db.execute("INSERT INTO traffic VALUES (?, 'host', 'legacy', 'Legacy', 123, 456)", (hour,))
 Path("/data/test-date").write_text(hour[:10])
 PY
+started_ns=$(date +%s%N)
 docker run -d --name bandwidth-smoke --network bandwidth-smoke \
   --ip 172.30.32.3 -v bandwidth-smoke:/data bandwidth-smoke
 docker run --rm -i --network bandwidth-smoke --ip 172.30.32.2 \
@@ -91,3 +92,23 @@ for request in (
     else:
         raise AssertionError("Direct access accepted outside ingress: " + request.full_url)
 PY
+
+# Record bounded idle samples after successful security and functional checks.
+export STARTUP_AND_SMOKE_MS="$(( ($(date +%s%N)-started_ns)/1000000 ))"
+export IMAGE_BYTES="$(docker image inspect bandwidth-smoke --format '{{.Size}}')"
+samples=$(mktemp)
+for i in $(seq 1 5); do
+  docker stats --no-stream --format '{{json .}}' bandwidth-smoke >> "$samples"
+  sleep 1
+done
+python3 - "$samples" <<'PY'
+import json, os, sys
+fields = ("CPUPerc", "MemUsage", "MemPerc", "NetIO", "BlockIO", "PIDs")
+with open(sys.argv[1]) as source:
+    samples = [{key: row[key] for key in fields} for row in map(json.loads, source)]
+with open("performance.json", "w") as out:
+    json.dump(dict(schema=1, startup_and_smoke_ms=int(os.environ["STARTUP_AND_SMOKE_MS"]),
+                   image_bytes=int(os.environ["IMAGE_BYTES"]), samples=samples,
+                   scope="isolated CI, post-smoke idle samples"), out, indent=2)
+PY
+rm -f "$samples"
