@@ -6,9 +6,12 @@ RUN cp node_modules/@tabler/core/dist/css/tabler.min.css /ui/tabler.css
 RUN node -e 'const fs=require("fs"); const names=["dashboard","server","apps","world","devices","arrows-exchange","activity","network","database","settings","menu-2","dots"]; const icons=Object.fromEntries(names.map(n=>[n,fs.readFileSync("node_modules/@tabler/icons/icons/outline/"+n+".svg","utf8")])); fs.writeFileSync("/ui/tabler-icons.json",JSON.stringify(icons))'
 FROM python:3.13-alpine
 COPY self_traffic.c /tmp/self_traffic.c
-RUN apk add --no-cache curl iproute2 iputils-ping tzdata \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache curl iproute2 iputils-ping tzdata \
     && apk add --no-cache --virtual .zyxel-build git build-base linux-headers \
     && pip install --no-cache-dir 'paho-mqtt==2.1.0' 'websocket-client==1.9.0' 'nr7101 @ git+https://github.com/zulufoxtrot/nr7101.git@v2.0.2' \
+    && pip install --no-cache-dir --upgrade 'msgpack>=1.2.3,<2' 'urllib3>=2.8.0,<3' 'setuptools>=78.1.1' \
+    && pip check \
     && mkdir -p /app \
     && cc -O2 -Wall -Wextra -Werror -fPIC -shared /tmp/self_traffic.c -o /app/libha_bandwidth_traffic.so \
     && rm /tmp/self_traffic.c \
