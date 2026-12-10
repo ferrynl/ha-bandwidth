@@ -2,7 +2,7 @@ name: Publiceer HA-Bandwidth-versie
 on:
   push:
     branches: [main]
-    paths: [ha_bandwidth/config.yaml, .github/workflows/release.yml]
+    paths: ['ha_bandwidth/**', '.github/workflows/release.yml', '.github/workflows/validate.yml', '.github/scripts/smoke-test.sh']
   workflow_dispatch:
 permissions:
   contents: write
