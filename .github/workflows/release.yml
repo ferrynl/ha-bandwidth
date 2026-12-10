@@ -1,4 +1,4 @@
-name: Publiceer HA-Bandwidth-versie
+name: Publish HA-Bandwidth release
 on:
   push:
     branches: [main]
@@ -41,6 +41,13 @@ jobs:
         run: docker build --pull --label org.opencontainers.image.source=https://github.com/ferrynl/ha-bandwidth --label io.hass.type=addon --label io.hass.version="$APP_VERSION" --label io.hass.arch="${{ matrix.arch }}" -t bandwidth-native:test ha_bandwidth
       - name: Test the exact container
         run: bash .github/scripts/smoke-test.sh bandwidth-native:test
+      - name: Upload performance evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-${{ matrix.arch }}
+          path: performance.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Security scan
         uses: aquasecurity/trivy-action@0.35.0
         with:
@@ -56,6 +63,12 @@ jobs:
         run: |
           set -euo pipefail
           image="ghcr.io/ferrynl/ha-bandwidth-${ARCH}:${APP_VERSION}"
+          if gh release view "v$APP_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Existing stable release; no image overwrite."
+            docker pull "$image"
+            test "$(docker image inspect -f '{{.Architecture}}' "$image")" = "$(if [ "$ARCH" = aarch64 ]; then echo arm64; else echo amd64; fi)"
+            exit 0
+          fi
           echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker tag bandwidth-native:test "$image"
           docker push "$image"
@@ -68,7 +81,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Publiceer GitHub Release
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
