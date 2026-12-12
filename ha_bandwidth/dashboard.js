@@ -316,6 +316,7 @@ const translations = new Map([
   ["Stel OpenWrt in onder HA-Bandwidth → Configuratie.",["Set up OpenWrt under HA-Bandwidth → Configuration.","Configura OpenWrt en HA-Bandwidth → Configuración.","Richte OpenWrt unter HA-Bandwidth → Konfiguration ein."]],
   ["IP-meting staat uit.",["IP monitoring is disabled.","La medición IP está desactivada.","Die IP-Messung ist deaktiviert."]],
   ["Actief zonder bruikbare tellers: ",["Active without usable counters: ","Activos sin contadores utilizables: ","Aktiv ohne nutzbare Zähler: "]],
+  ["Gebruik Home Assistant voor automatische back-ups. Controleer of HA-Bandwidth is opgenomen. Bestaande lokale back-ups blijven beschikbaar.",["Use Home Assistant for automatic backups. Verify HA-Bandwidth is included. Existing local backups remain available.","Usa las copias automáticas de Home Assistant. Comprueba que HA-Bandwidth esté incluido. Se conservan las copias locales.","Nutze Home Assistant für automatische Sicherungen. Prüfe, ob HA-Bandwidth enthalten ist. Bestehende lokale Sicherungen bleiben erhalten."]],
   ["Automatische back-ups",["Automatic backups","Copias de seguridad automáticas","Automatische Sicherungen"]],
   ["Dinsdag t/m zondag een dagback-up, maandag een weekback-up. {count} van {limit} opgeslagen.",["Daily backup Tuesday through Sunday, weekly backup on Monday. {count} of {limit} saved.","Copia diaria de martes a domingo y semanal el lunes. {count} de {limit} guardadas.","Tägliche Sicherung von Dienstag bis Sonntag, wöchentliche Sicherung am Montag. {count} von {limit} gespeichert."]],
   ["Weekback-up",["Weekly backup","Copia semanal","Wöchentliche Sicherung"]],
@@ -1357,7 +1358,7 @@ function renderScheduledBackups(data) {
   title.textContent = t("Automatische back-ups");
   const schedule = document.createElement("p");
   const backups = data.scheduled || [];
-  schedule.textContent = t("Dinsdag t/m zondag een dagback-up, maandag een weekback-up. {count} van {limit} opgeslagen.", {count: backups.length, limit: data.limit});
+  schedule.textContent = data.mode === "home_assistant" ? t("Gebruik Home Assistant voor automatische back-ups. Controleer of HA-Bandwidth is opgenomen. Bestaande lokale back-ups blijven beschikbaar.") : t("Dinsdag t/m zondag een dagback-up, maandag een weekback-up. {count} van {limit} opgeslagen.", {count: backups.length, limit: data.limit});
   const list = document.createElement("ul");
   for (const name of backups) {
     const item = document.createElement("li");

@@ -47,6 +47,7 @@ from openwrt import OpenWrt, hosts_by_ip
 from ha_dashboard import provision_dashboard
 from ha_mqtt import budget_entities, publish as publish_to_ha, setup_status, spike_entities
 from storage_backup import MAX_BACKUP_SIZE, restore, snapshot
+from storage_diagnostics import storage_diagnostics
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("BANDWIDTH_DATA", "/data"))
@@ -968,6 +969,7 @@ class Dashboard(BaseHTTPRequestHandler):
         if url.path == "/api/security-center/export":
             version = next((line.partition(":")[2].strip().strip('"') for line in (ROOT / "config.yaml").read_text().splitlines() if line.startswith("version:")), None)
             security_report = export_report(app="HA Bandwidth", version=version)
+            security_report["storage"] = storage_diagnostics(DATA, RETENTION_DAYS, SETTINGS.get("local_scheduled_backups", False) is True)
             self.reply(json.dumps(security_report, indent=2).encode(), "application/json", filename="ha-bandwidth-security.json")
             return
         if url.path == "/api/wifi-health":
@@ -1063,6 +1065,8 @@ class Dashboard(BaseHTTPRequestHandler):
                     "previous": PREVIOUS_BACKUP.exists(),
                     "scheduled": [path.name for path in saved_backups()],
                     "limit": BACKUP_LIMIT,
+                    "mode": "local" if SETTINGS.get("local_scheduled_backups", False) is True else "home_assistant",
+                    "central_backup_verified": False,
                 }
             self.reply(json.dumps(status).encode(), "application/json")
             return
@@ -1330,7 +1334,10 @@ if __name__ == "__main__":
         logging.exception("Bewaarde verkeerspieken konden niet worden gelezen")
     start_dns_names()
     logging.info("HA-Bandwidth %s gestart op poort 63187", version)
-    threading.Thread(target=backup_scheduler, daemon=True).start()
+    if SETTINGS.get("local_scheduled_backups", False) is True:
+        threading.Thread(target=backup_scheduler, daemon=True).start()
+    else:
+        logging.info("Central Home Assistant backup mode; existing local snapshots preserved")
     threading.Thread(target=collect, daemon=True).start()
     if OPENWRT_ENABLED:
         threading.Thread(target=router_health.monitor, daemon=True,

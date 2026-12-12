@@ -20,7 +20,7 @@ RUN apk upgrade --no-cache \
 RUN python -m pip check && python -m pip uninstall -y pip setuptools \
     && python -c "import pathlib, sysconfig, shutil; shutil.rmtree(pathlib.Path(sysconfig.get_path('stdlib')) / 'ensurepip', ignore_errors=True)"
 WORKDIR /app
-COPY config.yaml monitor.py router_health.py wifi_health.py self_traffic.py migrations.py app_settings.py rollup.py adguard.py budget.py periods.py topology.py ipinfo.py csv_export.py live_monitor.py network_stability.py nextdns_probe.py ha_mqtt.py ha_dashboard.py lovelace.json lovelace-legacy.json lovelace-card.js destinations.py modem.py openwrt.py storage_backup.py dashboard.html dashboard.js dashboard.css ./
+COPY config.yaml monitor.py router_health.py wifi_health.py self_traffic.py migrations.py app_settings.py rollup.py adguard.py budget.py periods.py topology.py ipinfo.py csv_export.py live_monitor.py network_stability.py nextdns_probe.py ha_mqtt.py ha_dashboard.py lovelace.json lovelace-legacy.json lovelace-card.js destinations.py modem.py openwrt.py storage_backup.py storage_diagnostics.py dashboard.html dashboard.js dashboard.css ./
 COPY security_center ./security_center
 COPY --from=ui-assets /ui/tabler.css /ui/tabler-icons.json /app/
 COPY TABLER-LICENSE TABLER-ICONS-LICENSE /app/

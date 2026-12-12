@@ -1,3 +1,9 @@
+## 0.30.6
+
+- Default to Home Assistant-managed automatic backups; preserve existing local snapshots and manual export/restore.
+- Optional legacy local scheduler remains available in configuration. Verify central backup coverage before removing any old copies.
+- Include database, WAL, recovery and scheduled snapshot sizes in the local security export.
+
 ## 0.30.5
 
 - Download vooraf gebouwde, geteste AMD64- en ARM64-containers; geen lokale Docker-build meer bij updates.
