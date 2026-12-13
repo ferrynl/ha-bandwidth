@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import stat
 import zlib
+from health_codec import decode_text
 
 TABLES = {
     "traffic": "hour", "app_destinations": "day", "ipinfo_cache": None,
@@ -116,9 +117,10 @@ def analyze(root, today=None, timeout=15):
                     continue
                 raw = packed = count = 0
                 for (payload,) in db.execute(sql):
-                    if not isinstance(payload, str):
+                    try:
+                        data = decode_text(payload).encode("utf-8")
+                    except ValueError:
                         continue
-                    data = payload.encode("utf-8")
                     if len(data) > 98304 or time.monotonic() >= deadline:
                         break
                     encoded = zlib.compress(data, level=6)

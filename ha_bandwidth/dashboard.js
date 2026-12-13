@@ -512,7 +512,7 @@ const embeddedCard = pageUrl.searchParams.get("card");
 const embeddedKind = pageUrl.searchParams.get("kind");
 if (embeddedCards.has(embeddedCard)) document.body.dataset.dashboardCard = embeddedCard;
 let kind = ["live", "budget"].includes(embeddedCard) ? embeddedCard : embeddedKind;
-if (!Object.hasOwn(views, kind) && !["backup", "live", "stability", "health", "budget"].includes(kind)) kind = "host";
+if (!Object.hasOwn(views, kind) && !["backup", "live", "stability", "health", "budget", "database"].includes(kind)) kind = "host";
 const livePanel = el("live-panel");
 for (const button of document.querySelectorAll("[data-kind]")) {
   button.setAttribute("aria-pressed", String(button.dataset.kind === kind));
@@ -2612,10 +2612,77 @@ healthHours.addEventListener("change", loadRouterHealth);
 healthDevice.addEventListener("change", loadRouterHealth);
 modemInterface.addEventListener("change", () => renderModemCharts(modemSamples));
 
+let databaseBusy = false;
+async function loadDatabaseCenter() {
+  if (databaseBusy) return;
+  databaseBusy = true;
+  const status = el("database-status"), results = el("database-results");
+  el("database-refresh").disabled = true;
+  status.textContent = "Databaseanalyse wordt uitgevoerd…";
+  try {
+    const response = await fetch("./api/database-analysis");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    const size = value => Number.isFinite(value) ? bytes(value) : "Onbekend";
+    const count = value => Number.isFinite(value) ? format.format(value) : "Onbekend";
+    results.replaceChildren();
+    function line(parent, tag, value) {
+      const node = document.createElement(tag);
+      node.textContent = value;
+      parent.append(node);
+      return node;
+    }
+    function table(title, headers, rows) {
+      line(results, "h3", title);
+      const wrapper = document.createElement("div");
+      wrapper.className = "table-responsive";
+      results.append(wrapper);
+      const grid = document.createElement("table");
+      grid.className = "table";
+      wrapper.append(grid);
+      const head = grid.createTHead().insertRow();
+      for (const header of headers) line(head, "th", header).scope = "col";
+      const body = grid.createTBody();
+      for (const row of rows) {
+        const tr = body.insertRow();
+        for (const value of row) line(tr, "td", String(value));
+      }
+    }
+    const storage = data.storage || {};
+    table("Opslagoverzicht", ["Onderdeel", "Omvang"], [
+      ["Actieve database", size(data.files_bytes?.database)],
+      ["WAL", size(storage.files_bytes?.wal ?? data.files_bytes?.["-wal"])],
+      ["Vrije databasepagina's", size(data.freelist_bytes)],
+      ["Lokale back-ups", size(storage.scheduled_backup_bytes)],
+      ["Aantal lokale back-ups", count(storage.scheduled_backup_count)],
+    ]);
+    table("Tabellen en indexen", ["Tabel", "Records", "Omvang"], (data.tables || []).map(row =>
+      [row.table, count(row.rows), size(row.allocated_bytes)]));
+    table("Back-upgeschiedenis", ["Datum", "Type", "Omvang"], (storage.scheduled_backups || []).map(row =>
+      [row.date, row.kind, size(row.bytes)]));
+    table("Samenvoegen verkeershistorie (voorvertoning)", ["Uurdetail bewaren", "Minder records", "Besparing"], (data.rollup_preview || []).map(row =>
+      [row.retain_hourly_days + " dagen", count(row.rows_saved), row.row_reduction_percent + "% van oude records"]));
+    line(results, "p", "Dagtotalen blijven gelijk; uurpieken niet. Dit is geen automatische optimalisatie.");
+    const preview = data.optimization_preview || {};
+    table("Verliesvrije compressietest (steekproef)", ["Tabel", "Records", "Origineel", "Gecomprimeerd"], ["router_health", "modem_health"].filter(key => preview[key]).map(key =>
+      [key, count(preview[key].sample_rows), size(preview[key].raw_payload_bytes), size(preview[key].compressed_payload_bytes)]));
+    status.textContent = data.status === "ok" ? "Analyse voltooid: " + data.measured_at : "Gedeeltelijke analyse; sommige gegevens ontbreken.";
+  } catch {
+    status.textContent = "Databaseanalyse mislukt. Probeer opnieuw.";
+  } finally {
+    databaseBusy = false;
+    el("database-refresh").disabled = false;
+  }
+}
+el("database-refresh").addEventListener("click", loadDatabaseCenter);
+
 async function load() {
   const id = ++request;
   const activeSource = document.querySelector('[data-kind="' + kind + '"]');
   el("overview-title").textContent = kind === "host" ? t("Dashboard") : activeSource?.textContent.trim() || t("Dashboard");
+  const database = kind === "database";
+  el("database-panel").hidden = !database;
+  const enteringDatabase = database && !el("database-results").hasChildNodes();
   const backup = kind === "backup";
   el("backup-panel").hidden = !backup;
   const live = kind === "live";
@@ -2626,9 +2693,13 @@ async function load() {
   const health = kind === "health";
   healthPanel.hidden = !health;
   const budget = kind === "budget";
-  el("measurement-panel").hidden = backup || live || stability || health || budget;
+  el("measurement-panel").hidden = database || backup || live || stability || health || budget;
   if (!budget) el("budget").hidden = true;
-  el("status").hidden = live || stability || health || budget;
+  el("status").hidden = database || live || stability || health || budget;
+  if (database) {
+    if (enteringDatabase) await loadDatabaseCenter();
+    return;
+  }
   if (budget) {
     await loadBudget();
     return;

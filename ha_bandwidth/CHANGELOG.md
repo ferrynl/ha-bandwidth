@@ -1,3 +1,9 @@
+## 0.30.9
+
+- Eigen Database Center met opslagoverzicht en optimalisatievoorvertoningen.
+- Verliesvrije compressie van router- en modemmetingen, inclusief bestaande historie en compatibele herstelvalidatie.
+- SQLite geeft vrije pagina's terug bij opstarten indien integriteitscontrole en vrije schijfruimte dit toelaten.
+
 ## 0.30.8
 
 - Bewaar maximaal tien lokale automatische back-ups, ook bij centrale Home Assistant-back-ups. Herstelkopieën blijven behouden.

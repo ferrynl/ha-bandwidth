@@ -36,6 +36,8 @@ MIGRATIONS = {
         "CREATE INDEX IF NOT EXISTS traffic_kind_hour ON traffic(kind, hour)",
         "CREATE INDEX IF NOT EXISTS traffic_kind_source_hour ON traffic(kind, source, hour)",
     ],
+    # Version 2 readers support tagged compressed health payloads.
+    2: [],
 }
 
 

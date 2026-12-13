@@ -29,6 +29,7 @@ from app_settings import retention_days
 import rollup
 from self_traffic import SelfTraffic
 import router_health
+from health_codec import compress_existing
 import wifi_health
 from migrations import migrate
 import adguard
@@ -210,6 +211,33 @@ def database():
     return connection
 
 
+def compact_database(db, root):
+    """Startup only, before collectors open connections. SQLite VACUUM is transactional."""
+    page_size = db.execute("PRAGMA page_size").fetchone()[0]
+    pages = db.execute("PRAGMA page_count").fetchone()[0]
+    free = db.execute("PRAGMA freelist_count").fetchone()[0]
+    if free * page_size < 8 * 1024 * 1024:
+        return False
+    # SQLite may need twice the database size in temporary free disk space.
+    if shutil.disk_usage(root).free < 2 * pages * page_size + 64 * 1024 * 1024:
+        logging.warning("Database compaction skipped: insufficient free space")
+        return False
+    try:
+        if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            logging.error("Database compaction skipped: integrity check failed")
+            return False
+        if db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
+            return False
+        db.execute("VACUUM")
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        logging.info("Database compacted; allocated bytes before=%s after=%s",
+                     pages * page_size, db.execute("PRAGMA page_count").fetchone()[0] * page_size)
+        return True
+    except sqlite3.Error:
+        logging.exception("Database compaction failed")
+        return False
+
+
 def initialize():
     DATA.mkdir(parents=True, exist_ok=True)
     with closing(database()) as db:
@@ -217,6 +245,10 @@ def initialize():
         migrate(db)
         router_health.initialize(db)
         modem.initialize_health(db)
+        changed, saved = compress_existing(db)
+        if changed:
+            logging.info("Health compression: %s records, %s payload bytes saved", changed, saved)
+        compact_database(db, DATA)
 
 
 def choose_interface():

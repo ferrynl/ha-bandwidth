@@ -46,22 +46,22 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT name, sql FROM sqlite_master ORDER BY name").fetchall(), before)
 
     def test_later_migrations_run_in_order_on_top_of_earlier_ones(self):
-        plan = {**migrations.MIGRATIONS, 2: ["ALTER TABLE traffic ADD COLUMN note TEXT"], 3: ["CREATE TABLE extra (x INTEGER)"]}
+        plan = {**migrations.MIGRATIONS, 3: ["ALTER TABLE traffic ADD COLUMN note TEXT"], 4: ["CREATE TABLE extra (x INTEGER)"]}
         with closing(self.connect()) as db:
             migrations.migrate(db)
-            self.assertEqual(migrations.migrate(db, plan), 3)
+            self.assertEqual(migrations.migrate(db, plan), 4)
             self.assertIn("extra", tables(db))
             self.assertIn("note", [row[1] for row in db.execute("PRAGMA table_info(traffic)")])
 
     def test_a_failing_migration_changes_nothing(self):
-        plan = {**migrations.MIGRATIONS, 2: ["CREATE TABLE half (x INTEGER)", "THIS IS NOT SQL"]}
+        plan = {**migrations.MIGRATIONS, 3: ["CREATE TABLE half (x INTEGER)", "THIS IS NOT SQL"]}
         with closing(self.connect()) as db:
             migrations.migrate(db)
             with self.assertRaises(sqlite3.Error):
                 migrations.migrate(db, plan)
             self.assertNotIn("half", tables(db))
-            self.assertEqual(migrations.current_version(db), 1)
-            self.assertEqual(migrations.migrate(db), 1, "de database blijft bruikbaar")
+            self.assertEqual(migrations.current_version(db), migrations.latest())
+            self.assertEqual(migrations.migrate(db), migrations.latest(), "de database blijft bruikbaar")
 
     def test_a_newer_database_is_refused_and_left_alone(self):
         with closing(self.connect()) as db:
