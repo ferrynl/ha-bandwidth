@@ -4,6 +4,7 @@ import http.client
 from io import BytesIO
 import json
 import logging
+from migration_http import empty_request
 from logging.handlers import RotatingFileHandler
 import os
 import re
@@ -1222,7 +1223,8 @@ class Dashboard(BaseHTTPRequestHandler):
             if self.client_address[0] != "172.30.32.2" or self.headers.get("X-HA-Bandwidth-Migration") != "1":
                 self.send_error(403)
                 return
-            if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length", "0") != "0":
+            if not empty_request(self):
+                self.close_connection = True
                 logging.warning("Migration request rejected: unexpected HTTP body framing")
                 self.send_json_error(400, "Unexpected body")
                 return
