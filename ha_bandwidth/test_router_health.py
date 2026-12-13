@@ -276,3 +276,21 @@ class WifiHealthTests(unittest.TestCase):
         self.assertEqual(summary["hours"][0]["2g"], 0)
         self.assertEqual(summary["metrics"]["cpu_pct"]["other"], 28)
         self.assertEqual(summary["metrics"]["loss_pct"]["other_count"], 2)
+
+
+class WifiCompressedHistoryTests(unittest.TestCase):
+    def test_mixed_history(self):
+        import wifi_health
+        from health_codec import encode
+        import json
+        now = int(time.time())
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE router_health (timestamp INTEGER, payload)")
+        for ts, pack in ((now-60, json.dumps), (now-30, encode)):
+            row = {"timestamp": ts, "wifi_seen": {}, "wifi_log": None, "padding": "x"*1000}
+            value = pack(row)
+            if pack is encode:
+                self.assertIsInstance(value, bytes)
+            db.execute("INSERT INTO router_health VALUES (?,?)", (ts,value))
+        self.assertEqual(wifi_health.history(db,1)["coverage"]["unavailable_samples"],2)

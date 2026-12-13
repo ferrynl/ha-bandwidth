@@ -1,6 +1,6 @@
 """Classify OpenWrt station events and summarize observed Wi-Fi interruptions."""
 import calendar
-import json
+from health_codec import decode
 import re
 import time
 from bisect import bisect_left, bisect_right
@@ -218,4 +218,4 @@ def history(db, hours):
     start = end - hours * HOUR
     rows = db.execute("SELECT payload FROM router_health WHERE timestamp BETWEEN ? AND ? ORDER BY timestamp",
                       (start - MAX_SAMPLE_GAP, end))
-    return report((json.loads(row[0]) for row in rows), start, end)
+    return report((decode(row[0]) for row in rows), start, end)
