@@ -1223,6 +1223,7 @@ class Dashboard(BaseHTTPRequestHandler):
                 self.send_error(403)
                 return
             if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length", "0") != "0":
+                logging.warning("Migration request rejected: unexpected HTTP body framing")
                 self.send_json_error(400, "Unexpected body")
                 return
             try:
