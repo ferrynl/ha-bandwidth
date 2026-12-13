@@ -1,3 +1,7 @@
+# 0.30.10
+
+- Add administrator-approved local migration handoff to Control Center, including non-secret preferences.
+
 ## 0.30.9
 
 - Eigen Database Center met opslagoverzicht en optimalisatievoorvertoningen.
