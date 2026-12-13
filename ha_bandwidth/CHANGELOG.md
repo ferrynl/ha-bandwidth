@@ -1,3 +1,8 @@
+## 0.30.8
+
+- Bewaar maximaal tien lokale automatische back-ups, ook bij centrale Home Assistant-back-ups. Herstelkopieën blijven behouden.
+- Databaseanalyse toont queryplannen van de bestemmingsindex en meet verliesvrije compressie op maximaal 512 recente router- en modemmetingen per tabel. Geen automatische wijziging aan actieve metingen.
+
 ## 0.30.7
 
 - Voeg een alleen-lezen databaseanalyse-export toe aan Gezondheid, met tabel- en indexgroottes, vrije pagina's, WAL/SHM en back-upinventaris.

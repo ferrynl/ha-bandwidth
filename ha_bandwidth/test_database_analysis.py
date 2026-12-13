@@ -30,6 +30,21 @@ class DatabaseAnalysisTest(unittest.TestCase):
                 before=db.execute(query).fetchall()
                 summarize(db,"2026-12-06")
                 self.assertEqual(before,db.execute(query).fetchall())
+    def test_compression_preview_does_not_change_payload(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "bandwidth.sqlite3"
+            payload = '{"secret":"' + 'repeat' * 200 + '"}'
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("CREATE TABLE router_health (timestamp INTEGER PRIMARY KEY,payload TEXT NOT NULL)")
+                db.execute("INSERT INTO router_health VALUES (?,?)",(1797148800,payload))
+            original=path.read_bytes()
+            report=analyze(folder,date(2026,12,13))
+            sample=report["optimization_preview"]["router_health"]
+            self.assertEqual(sample["sample_rows"],1)
+            self.assertLess(sample["compressed_payload_bytes"],sample["raw_payload_bytes"])
+            self.assertNotIn("secret",str(report))
+            self.assertEqual(path.read_bytes(),original)
+
     def test_missing_database_does_not_create_file(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(analyze(folder)["status"],"partial")
