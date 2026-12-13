@@ -9,7 +9,9 @@ import shutil
 import stat
 import tempfile
 from pathlib import Path
-from storage_backup import snapshot
+from storage_backup import snapshot, TABLES
+import sqlite3
+from contextlib import closing
 
 ROOT = Path("/share/control-center-migration")
 
@@ -24,6 +26,38 @@ def preferences(options, budget):
             result[key] = value
     return result
 
+def compact_snapshot(connection, staged):
+    # Take a consistent SQLite snapshot before removing anything. Never modify the live database.
+    snapshot(connection, staged)
+    with closing(sqlite3.connect(staged)) as copy:
+        copy.execute("PRAGMA trusted_schema=OFF")
+        tables = copy.execute("SELECT name,type FROM pragma_table_list WHERE schema='main' AND name NOT LIKE 'sqlite_%'").fetchall()
+        # Do not silently drop unknown history: report it and keep it in the source snapshot.
+        reports = {}
+        for table, columns in TABLES.items():
+            if (table, "table") not in tables:
+                if table == "traffic":
+                    raise ValueError("Missing traffic table")
+                continue
+            # Identifiers come exclusively from the fixed storage_backup.TABLES mapping.
+            count = copy.execute("SELECT count(*) FROM " + table).fetchone()[0]
+            reports[table] = {"rows": count}
+        # Compact all pages, preserving even tables not yet understood by the importer.
+        copy.execute("VACUUM")
+        if copy.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+            raise ValueError("Snapshot integrity check failed")
+        for table, report in reports.items():
+            if copy.execute("SELECT count(*) FROM " + table).fetchone()[0] != report["rows"]:
+                raise ValueError("Snapshot row count changed")
+        try:
+            sizes = dict(copy.execute("SELECT name,sum(pgsize) FROM dbstat GROUP BY name"))
+            for table, report in reports.items():
+                report["bytes"] = sizes.get(table, 0)
+        except sqlite3.OperationalError:
+            pass
+        return reports
+
+
 def publish(connection, root=ROOT, settings=None):
     root = Path(root)
     root.mkdir(mode=0o755, exist_ok=True)
@@ -35,7 +69,7 @@ def publish(connection, root=ROOT, settings=None):
         raise ValueError("Insufficient space for snapshot")
     with tempfile.TemporaryDirectory(prefix=".bandwidth-", dir=root) as work:
         staged = Path(work) / "snapshot.sqlite3"
-        snapshot(connection, staged)
+        reports = compact_snapshot(connection, staged)
         # Control Center runs as an unprivileged user. The shared mount is an
         # explicit admin-approved transfer, not private storage.
         staged.chmod(0o644)
@@ -46,7 +80,7 @@ def publish(connection, root=ROOT, settings=None):
             config.chmod(0o644)
             os.replace(config, root / "bandwidth-settings.json")
         os.replace(staged, root / "bandwidth.sqlite3")
-    return {"ok": True, "bytes": size}
+    return {"ok": True, "bytes": size, "tables": reports, "source_bytes": pages * page_size}
 
 def remove(root=ROOT):
     root = Path(root)
