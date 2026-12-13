@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 
 from ha_mqtt import supervisor_get
-from health_codec import decode
+from health_codec import decode, encode
 
 UNITS = {"B": 1, "kB": 1000, "MB": 1000**2, "GB": 1000**3, "TB": 1000**4,
          "KiB": 1024, "MiB": 1024**2, "GiB": 1024**3, "TiB": 1024**4}
@@ -167,7 +167,7 @@ def initialize_health(db):
 
 def store_health(db, sample):
     with db:
-        db.execute("INSERT OR REPLACE INTO modem_health VALUES (?, ?)", (sample["timestamp"], json.dumps(sample)))
+        db.execute("INSERT OR REPLACE INTO modem_health VALUES (?, ?)", (sample["timestamp"], encode(sample, 32768)))
         db.execute("DELETE FROM modem_health WHERE timestamp < ?", (sample["timestamp"] - 90 * 86400,))
 
 

@@ -18,3 +18,23 @@ class HealthCodecTests(unittest.TestCase):
     def test_not_object(self):
         with self.assertRaises(ValueError):
             decode("[]")
+
+    def test_existing_conversion_is_exact_and_idempotent(self):
+        import sqlite3
+        from health_codec import compress_existing
+        db = sqlite3.connect(":memory:")
+        try:
+            for table in ("router_health", "modem_health"):
+                db.execute("CREATE TABLE " + table + " (timestamp INTEGER PRIMARY KEY,payload TEXT NOT NULL)")
+                db.execute("INSERT INTO " + table + " VALUES (?,?)",(123,'{"timestamp": 123, "text": "' + "repeat"*1000 + '"}'))
+            db.commit()
+            original = db.execute("SELECT payload FROM router_health").fetchone()[0]
+            changed, saved = compress_existing(db)
+            self.assertEqual(changed,2)
+            self.assertGreater(saved,0)
+            for table in ("router_health","modem_health"):
+                packed = db.execute("SELECT payload FROM " + table).fetchone()[0]
+                self.assertEqual(decode_text(packed),original)
+            self.assertEqual(compress_existing(db),(0,0))
+        finally:
+            db.close()

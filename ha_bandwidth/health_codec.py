@@ -5,10 +5,10 @@ import zlib
 LIMIT = 98304
 MAGIC = b"HBZ1"
 
-def encode(value):
+def encode(value, limit=LIMIT):
     text = json.dumps(value, separators=(",", ":"), ensure_ascii=True)
     raw = text.encode("utf-8")
-    if len(raw) > LIMIT:
+    if len(raw) > limit:
         return text
     packed = MAGIC + zlib.compress(raw, 6)
     return packed if len(packed) < len(raw) else text
@@ -34,3 +34,30 @@ def decode(value, limit=LIMIT):
     if not isinstance(result, dict):
         raise ValueError("Health payload must be an object")
     return result
+
+def compress_existing(db):
+    """Atomic lossless conversion of known health tables. Never discard an invalid legacy row."""
+    changed = saved = 0
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        for select, update, limit in (
+            ("SELECT timestamp,payload FROM router_health WHERE typeof(payload)='text' ORDER BY timestamp",
+             "UPDATE router_health SET payload=? WHERE timestamp=?", LIMIT),
+            ("SELECT timestamp,payload FROM modem_health WHERE typeof(payload)='text' ORDER BY timestamp",
+             "UPDATE modem_health SET payload=? WHERE timestamp=?", 32768),
+        ):
+            cursor = db.execute(select)
+            while rows := cursor.fetchmany(128):
+                for timestamp, text in rows:
+                    raw = text.encode("utf-8")
+                    if len(raw) > limit:
+                        continue
+                    packed = MAGIC + zlib.compress(raw, 6)
+                    if len(packed) >= len(raw):
+                        continue
+                    if decode_text(packed, limit) != text:
+                        raise ValueError("Compression verification failed")
+                    db.execute(update, (packed, timestamp))
+                    changed += 1
+                    saved += len(raw) - len(packed)
+    return changed, saved

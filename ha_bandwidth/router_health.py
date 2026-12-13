@@ -11,7 +11,7 @@ from http.client import HTTPException
 from zoneinfo import ZoneInfo
 
 import wifi_health
-from health_codec import decode
+from health_codec import decode, encode
 
 from network_stability import health_connectivity
 from openwrt import AccessDenied, OpenWrt, ubus_url
@@ -324,7 +324,7 @@ def initialize(db):
 
 def store(db, value):
     with db:
-        db.execute("INSERT OR REPLACE INTO router_health VALUES (?, ?)", (value["timestamp"], json.dumps(value)))
+        db.execute("INSERT OR REPLACE INTO router_health VALUES (?, ?)", (value["timestamp"], encode(value)))
         db.execute("DELETE FROM router_health WHERE timestamp < ?", (value["timestamp"] - RETENTION,))
 
 

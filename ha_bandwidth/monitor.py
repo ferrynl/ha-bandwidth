@@ -29,6 +29,7 @@ from app_settings import retention_days
 import rollup
 from self_traffic import SelfTraffic
 import router_health
+from health_codec import compress_existing
 import wifi_health
 from migrations import migrate
 import adguard
@@ -217,6 +218,9 @@ def initialize():
         migrate(db)
         router_health.initialize(db)
         modem.initialize_health(db)
+        changed, saved = compress_existing(db)
+        if changed:
+            logging.info("Health compression: %s records, %s payload bytes saved", changed, saved)
 
 
 def choose_interface():
