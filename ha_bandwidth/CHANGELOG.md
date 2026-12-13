@@ -1,3 +1,9 @@
+## 0.30.7
+
+- Voeg een alleen-lezen databaseanalyse-export toe aan Gezondheid, met tabel- en indexgroottes, vrije pagina's, WAL/SHM en back-upinventaris.
+- Toon hoeveel uurrecords na 7 of 30 dagen kunnen worden samengevat zonder wijziging van dagtotalen. Geen automatische verwijdering of verkleining.
+- Herstel de integratie met de bestaande verkeersrapportage en Docker-runtime.
+
 ## 0.30.6
 
 - Default to Home Assistant-managed automatic backups; preserve existing local snapshots and manual export/restore.

@@ -1,6 +1,6 @@
 name: HA-Bandwidth
 slug: ha_bandwidth
-version: "0.30.6"
+version: "0.30.7"
 image: ghcr.io/ferrynl/ha-bandwidth-{arch}
 description: Netwerkverkeer van de Home Assistant-server en apps
 url: https://github.com/ferrynl/ha-bandwidth
