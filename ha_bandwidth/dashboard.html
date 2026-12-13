@@ -38,8 +38,17 @@
     <button class="btn" type="button" data-kind="stability" aria-pressed="false">Netwerkstabiliteit</button>
     <button class="btn" type="button" data-kind="health" aria-pressed="false">Gezondheid</button>
     <button class="btn" id="budget-link" type="button" data-kind="budget" aria-pressed="false" hidden>Databudget</button>
+    <button class="btn" type="button" data-kind="database" aria-pressed="false">Database Center</button>
     <button class="btn" type="button" data-kind="backup" aria-pressed="false">Back-up</button>
   </nav>
+  <section class="card" id="database-panel" hidden>
+    <h2>Database Center</h2>
+    <p>Alleen-lezen analyse van opslag en mogelijke optimalisaties. Er worden geen metingen gewijzigd.</p>
+    <button class="btn" id="database-refresh" type="button">Analyse uitvoeren</button>
+    <a class="action" href="./api/database-analysis" download>Databaseanalyse downloaden</a>
+    <p id="database-status" role="status"></p>
+    <div id="database-results" aria-live="polite"></div>
+  </section>
   <section class="card" id="backup-panel" hidden>
     <h2>Back-up van meetgegevens</h2>
     <p>Maximaal tien lokale automatische back-ups. De oudste worden verwijderd, ook wanneer Home Assistant de nieuwe back-ups beheert. Handmatige herstelkopieën en centrale back-ups vallen buiten deze limiet.</p>
