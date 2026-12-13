@@ -36,7 +36,7 @@ def storage_diagnostics(root, retention_days, local_enabled):
     except OSError:
         partial = True
     return {"measured_at":datetime.now(timezone.utc).isoformat(),"status":"partial" if partial else "ok",
-            "files_bytes":files,"scheduled_backup_count":len(snapshots),
+            "files_bytes":files,"scheduled_backup_count":len(snapshots), "scheduled_backup_limit":10,
             "scheduled_backup_bytes":sum(x["bytes"] for x in snapshots),
             "scheduled_backups":sorted(snapshots,key=lambda x:x["date"],reverse=True),
             "retention_days":retention_days,"backup_mode":"local" if local_enabled else "home_assistant",
