@@ -1412,6 +1412,20 @@ async function backupStatus() {
   }
 }
 
+for (const action of ["prepare","remove"]) {
+  el("migration-"+action).addEventListener("click", async () => {
+    if (!window.confirm(action === "prepare" ? "Meetgegevens lokaal delen met Control Center?" : "Alleen de overdrachtskopie verwijderen?")) return;
+    const status=el("migration-status");
+    el("migration-prepare").disabled=el("migration-remove").disabled=true;
+    try {
+      const response=await fetch("./api/migration/"+action,{method:"POST",headers:{"X-HA-Bandwidth-Migration":"1"}});
+      if(!response.ok)throw Error();
+      const result=await response.json();
+      status.textContent=action==="prepare"?"Lokale kopie gereed: "+bytes(result.bytes):"Overdrachtskopie verwijderd.";
+    } catch { status.textContent="Lokale overdracht mislukt."; }
+    finally { el("migration-prepare").disabled=el("migration-remove").disabled=false; }
+  });
+}
 el("restore-form").addEventListener("submit", async event => {
   event.preventDefault();
   const file = el("restore-file").files[0];

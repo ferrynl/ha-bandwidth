@@ -29,6 +29,7 @@ from app_settings import retention_days
 import rollup
 from self_traffic import SelfTraffic
 import router_health
+import migration_handoff
 from health_codec import compress_existing
 import wifi_health
 from migrations import migrate
@@ -1217,6 +1218,25 @@ class Dashboard(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urlsplit(self.path)
         path = url.path
+        if path in ("/api/migration/prepare", "/api/migration/remove"):
+            if self.client_address[0] != "172.30.32.2" or self.headers.get("X-HA-Bandwidth-Migration") != "1":
+                self.send_error(403)
+                return
+            if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length", "0") != "0":
+                self.send_json_error(400, "Unexpected body")
+                return
+            try:
+                with BACKUP_LOCK, closing(database()) as db:
+                    if path.endswith("/prepare"):
+                        result = migration_handoff.publish(db)
+                    else:
+                        migration_handoff.remove()
+                        result = {"ok": True}
+                self.reply(json.dumps(result).encode(), "application/json")
+            except (OSError, sqlite3.Error, ValueError):
+                logging.exception("Local migration handoff failed")
+                self.send_json_error(400, "Lokale overdracht mislukt.")
+            return
         if path == "/api/network-stability":
             if self.client_address[0] != "172.30.32.2" or self.headers.get("X-HA-Bandwidth-Stability") != "1":
                 self.send_error(403)
