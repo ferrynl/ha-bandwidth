@@ -3,6 +3,7 @@
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from health_codec import decode
 
 MAX_BACKUP_SIZE = 256 * 1024 * 1024
 TABLES = {
@@ -74,16 +75,20 @@ def restore(connection, uploaded, rescue, previous):
                 ).fetchone()
             elif table in ("router_health", "modem_health"):
                 payload_limit = 98304 if table == "router_health" else 32768
-                valid = connection.execute(f"""
-                    SELECT NOT EXISTS (
-                        SELECT 1 FROM incoming.{identifier(table)} WHERE NOT CASE
-                            WHEN typeof(timestamp) = 'integer' AND timestamp BETWEEN 0 AND 253402300799
-                             AND typeof(payload) = 'text' AND length(payload) <= ? AND json_valid(payload)
-                            THEN json_type(payload) = 'object'
-                             AND json_extract(payload, '$.timestamp') IS timestamp
-                            ELSE 0 END
-                    ), 0
-                """, (payload_limit,)).fetchone()
+                # Validate compressed and legacy payloads without unbounded decompression.
+                valid = (1, 0)
+                for timestamp, payload in connection.execute(
+                    "SELECT timestamp, payload FROM incoming." + identifier(table)
+                ):
+                    try:
+                        value = decode(payload, payload_limit)
+                        if type(timestamp) is not int or not 0 <= timestamp <= 253402300799:
+                            raise ValueError("Invalid timestamp")
+                        if type(value.get("timestamp")) is not int or value["timestamp"] != timestamp:
+                            raise ValueError("Timestamp mismatch")
+                    except (ValueError, TypeError, RecursionError):
+                        valid = (0, 0)
+                        break
             elif table == "ipinfo_cache":
                 expected += " AND length(ip) BETWEEN 1 AND 45 AND length(asn) <= 250"
                 expected += " AND length(as_name) <= 250 AND length(as_domain) <= 250"
