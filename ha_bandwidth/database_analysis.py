@@ -5,6 +5,7 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import stat
+import zlib
 
 TABLES = {
     "traffic": "hour", "app_destinations": "day", "ipinfo_cache": None,
@@ -15,7 +16,7 @@ def analyze(root, today=None, timeout=15):
     root = Path(root)
     path = root / "bandwidth.sqlite3"
     result = {"status": "partial", "measured_at": datetime.now(timezone.utc).isoformat(),
-              "files_bytes": {}, "tables": [], "objects": [], "rollup_preview": []}
+              "files_bytes": {}, "tables": [], "objects": [], "rollup_preview": [], "optimization_preview": {}}
     for suffix in ("", "-wal", "-shm"):
         try:
             info = Path(str(path) + suffix).lstat()
@@ -90,6 +91,45 @@ def analyze(root, today=None, timeout=15):
                         "row_reduction_percent":round(100*(before-after)/before,2) if before else 0,
                         "preserves":"download/upload totals per day, kind and source; not hourly peaks",
                         "bytes_saved":None})
+            if schema.get("app_destinations") == "app_destinations":
+                # The large secondary index duplicates the WITHOUT ROWID primary key.
+                # Measure the candidate query plans without modifying any schema.
+                plans = {}
+                for name, sql, args in (
+                    ("app_period", "SELECT ip, SUM(rx), SUM(tx) FROM app_destinations WHERE app = ? AND day >= ? AND day < ? GROUP BY ip", ("__preview__", "2000-01-01", "2000-02-01")),
+                    ("host_period", "SELECT ip, SUM(rx), SUM(tx) FROM app_destinations WHERE app GLOB ? AND day >= ? AND day < ? GROUP BY ip", ("@host:*", "2000-01-01", "2000-02-01")),
+                    ("retention", "DELETE FROM app_destinations WHERE day < ?", ("2000-01-01",)),
+                ):
+                    plans[name] = [row[3] for row in db.execute("EXPLAIN QUERY PLAN " + sql, args)]
+                index = next((r for r in result["objects"] if r["name"] == "app_destinations_day"), None)
+                result["optimization_preview"]["destination_index"] = {
+                    "allocated_bytes": index["allocated_bytes"] if index else None,
+                    "query_plans": plans,
+                    "note": "Potential reclaim only; index removal requires performance tests and compaction.",
+                }
+            # Lossless compression sample of recent health payloads: count bytes, never export payloads.
+            for table, sql in (
+                ("router_health", "SELECT payload FROM router_health ORDER BY timestamp DESC LIMIT 512"),
+                ("modem_health", "SELECT payload FROM modem_health ORDER BY timestamp DESC LIMIT 512"),
+            ):
+                if schema.get(table) != table:
+                    continue
+                raw = packed = count = 0
+                for (payload,) in db.execute(sql):
+                    if not isinstance(payload, str):
+                        continue
+                    data = payload.encode("utf-8")
+                    if len(data) > 98304 or time.monotonic() >= deadline:
+                        break
+                    encoded = zlib.compress(data, level=6)
+                    raw += len(data)
+                    packed += len(encoded)
+                    count += 1
+                result["optimization_preview"][table] = {
+                    "sample_rows": count, "raw_payload_bytes": raw, "compressed_payload_bytes": packed,
+                    "payload_reduction_percent": round(100*(raw-packed)/raw,2) if raw else None,
+                    "note": "Lossless sample only; not a prediction of SQLite file size.",
+                }
             result["status"] = "ok" if result.get("dbstat_available") else "partial"
     except (OSError, sqlite3.Error, ValueError):
         result["status"] = "partial"
