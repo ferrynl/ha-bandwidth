@@ -1,3 +1,8 @@
+## 0.30.12
+
+- Accepteer lege chunked migratieverzoeken via Home Assistant Ingress; weiger niet-lege en dubbelzinnige verzoeken.
+- Neem de HTTP-validator op in het Docker-image.
+
 ## 0.30.11
 
 - Herstel uitlezen van gecomprimeerde WiFi-gezondheidshistorie; behoud oude JSON-gegevens.
