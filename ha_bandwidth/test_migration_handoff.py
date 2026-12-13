@@ -9,6 +9,7 @@ class HandoffTest(unittest.TestCase):
     def test_snapshot_and_remove_preserve_source(self):
         with tempfile.TemporaryDirectory() as work, closing(sqlite3.connect(Path(work)/"original.db")) as db:
             db.execute("PRAGMA journal_mode=WAL")
+            db.execute("CREATE TABLE traffic (hour,kind,source,label,rx,tx)")
             db.execute("CREATE TABLE sample (n INTEGER)")
             db.execute("INSERT INTO sample VALUES (42)")
             db.commit()

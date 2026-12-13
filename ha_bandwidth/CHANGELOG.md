@@ -1,3 +1,8 @@
+## 0.30.13
+
+- Compacteer lokale migratiesnapshots met SQLite VACUUM zonder de actieve database of onbekende historie te wijzigen.
+- Controleer integriteit en aantallen per ondersteunde tabel; rapporteer tabelgrootte waar beschikbaar.
+
 ## 0.30.12
 
 - Accepteer lege chunked migratieverzoeken via Home Assistant Ingress; weiger niet-lege en dubbelzinnige verzoeken.
