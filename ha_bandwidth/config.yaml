@@ -23,6 +23,8 @@ ingress_stream: true
 ingress_port: 63187
 panel_admin: true
 panel_icon: mdi:chart-timeline-variant
+map:
+  - share:rw
 options:
   local_scheduled_backups: false
   create_ha_dashboard: true
