@@ -1228,7 +1228,7 @@ class Dashboard(BaseHTTPRequestHandler):
             try:
                 with BACKUP_LOCK, closing(database()) as db:
                     if path.endswith("/prepare"):
-                        result = migration_handoff.publish(db)
+                        result = migration_handoff.publish(db, settings=migration_handoff.preferences(SETTINGS, budget_state()))
                     else:
                         migration_handoff.remove()
                         result = {"ok": True}

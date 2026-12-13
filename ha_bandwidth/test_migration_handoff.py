@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from contextlib import closing
-from migration_handoff import publish, remove
+from migration_handoff import publish, remove, preferences
 
 class HandoffTest(unittest.TestCase):
     def test_snapshot_and_remove_preserve_source(self):
@@ -19,3 +19,7 @@ class HandoffTest(unittest.TestCase):
             remove(root)
             self.assertFalse((root/"bandwidth.sqlite3").exists())
             self.assertEqual(db.execute("SELECT n FROM sample").fetchone(),(42,))
+
+    def test_preferences_exclude_credentials(self):
+        values=preferences({"track_peers":True,"openwrt_password":"secret","ipinfo_token":"secret"}, {"source":"host","reset_day":3,"warn_percent":80})
+        self.assertEqual(values,{"track_peers":True,"data_budget_source":"host","data_budget_reset_day":3,"data_budget_warn_percent":80})
