@@ -1,3 +1,8 @@
+## 0.30.11
+
+- Herstel uitlezen van gecomprimeerde WiFi-gezondheidshistorie; behoud oude JSON-gegevens.
+- Log afgewezen lokale migratieverzoeken zonder inhoud te lekken.
+
 ## 0.30.10
 
 - Add administrator-approved local migration handoff to Control Center, including non-secret preferences.
