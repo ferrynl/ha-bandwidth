@@ -11,6 +11,7 @@ from http.client import HTTPException
 from zoneinfo import ZoneInfo
 
 import wifi_health
+from health_codec import decode
 
 from network_stability import health_connectivity
 from openwrt import AccessDenied, OpenWrt, ubus_url
@@ -331,7 +332,7 @@ def history(db, hours=24):
     cutoff = int(time.time()) - hours * 3600
     rows = db.execute("SELECT payload FROM router_health WHERE timestamp BETWEEN ? AND ? ORDER BY timestamp",
                       (cutoff, int(time.time())))
-    samples = [json.loads(row[0]) for row in rows]
+    samples = [decode(row[0]) for row in rows]
     for sample in samples:
         sample.pop("log_cursor", None)
         sample.pop("wifi_log", None)
@@ -350,7 +351,7 @@ def monitor(database, settings, wifi_status, host_status):
     with closing(database()) as db:
         row = db.execute("SELECT payload FROM router_health ORDER BY timestamp DESC LIMIT 1").fetchone()
         if row:
-            saved = json.loads(row[0]).get("log_cursor")
+            saved = decode(row[0]).get("log_cursor")
             if isinstance(saved, list):
                 cursor = saved[-50:]
     next_diagnostics = 0

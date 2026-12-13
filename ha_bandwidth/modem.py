@@ -10,6 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 
 from ha_mqtt import supervisor_get
+from health_codec import decode
 
 UNITS = {"B": 1, "kB": 1000, "MB": 1000**2, "GB": 1000**3, "TB": 1000**4,
          "KiB": 1024, "MiB": 1024**2, "GiB": 1024**3, "TiB": 1024**4}
@@ -174,7 +175,7 @@ def health_history(db, hours):
     now = int(time.time())
     rows = db.execute("SELECT payload FROM modem_health WHERE timestamp BETWEEN ? AND ? ORDER BY timestamp",
                       (now - hours * 3600, now))
-    return [json.loads(row[0]) for row in rows]
+    return [decode(row[0]) for row in rows]
 
 
 class VerifiedRequestOptions(dict):
