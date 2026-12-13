@@ -153,17 +153,30 @@ OPENWRT_ENABLED = bool(SETTINGS.get("openwrt_url", "").strip())
 
 
 BACKUP_DIR = DATA / "scheduled-backups"
-BACKUP_LIMIT = 25
+BACKUP_LIMIT = 10
 BACKUP_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-(daily|weekly)\.sqlite3")
 
 
 def saved_backups():
+    if BACKUP_DIR.is_symlink():
+        raise OSError("Unexpected backup directory")
     return sorted((path for path in BACKUP_DIR.glob("*.sqlite3")
-                   if BACKUP_NAME.fullmatch(path.name) and path.is_file()), reverse=True)
+                   if BACKUP_NAME.fullmatch(path.name) and not path.is_symlink() and path.is_file()), reverse=True)
+
+
+def prune_local_backups():
+    """Called under BACKUP_LOCK; retain the ten newest scheduled snapshots only."""
+    expired = saved_backups()[BACKUP_LIMIT:]
+    for path in expired:
+        path.unlink()
+        logging.info("Oude lokale back-up verwijderd: %s", path.name)
+    return len(expired)
 
 
 def save_daily_backup(today):
     with BACKUP_LOCK:
+        if BACKUP_DIR.is_symlink():
+            raise OSError("Unexpected backup directory")
         BACKUP_DIR.mkdir(exist_ok=True)
         marker = BACKUP_DIR / "last-date"
         day = today.isoformat()
@@ -179,8 +192,7 @@ def save_daily_backup(today):
                 (staging / "date").write_text(day)
                 (staging / "date").replace(marker)
             logging.info("Automatische back-up opgeslagen: %s", target.name)
-        for expired in saved_backups()[BACKUP_LIMIT:]:
-            expired.unlink()
+        prune_local_backups()
 
 
 def backup_scheduler():
@@ -1350,7 +1362,12 @@ if __name__ == "__main__":
     if SETTINGS.get("local_scheduled_backups", False) is True:
         threading.Thread(target=backup_scheduler, daemon=True).start()
     else:
-        logging.info("Central Home Assistant backup mode; existing local snapshots preserved")
+        logging.info("Central Home Assistant backup mode; retaining at most ten existing local snapshots")
+        try:
+            with BACKUP_LOCK:
+                prune_local_backups()
+        except OSError:
+            logging.exception("Lokale back-upopschoning mislukt")
     threading.Thread(target=collect, daemon=True).start()
     if OPENWRT_ENABLED:
         threading.Thread(target=router_health.monitor, daemon=True,
