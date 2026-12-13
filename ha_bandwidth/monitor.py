@@ -973,9 +973,9 @@ class Dashboard(BaseHTTPRequestHandler):
                 self.send_json_error(409, "Databaseanalyse is al actief.")
                 return
             try:
-                report = analyze_database(DATA, today=datetime.now(ZONE).date())
-                report["storage"] = storage_diagnostics(DATA, RETENTION_DAYS, SETTINGS.get("local_scheduled_backups", False) is True)
-                self.reply(json.dumps(report, indent=2).encode(), "application/json", filename="ha-bandwidth-database-analysis.json")
+                analysis_report = analyze_database(DATA, today=datetime.now(ZONE).date())
+                analysis_report["storage"] = storage_diagnostics(DATA, RETENTION_DAYS, SETTINGS.get("local_scheduled_backups", False) is True)
+                self.reply(json.dumps(analysis_report, indent=2).encode(), "application/json", filename="ha-bandwidth-database-analysis.json")
             finally:
                 DATABASE_ANALYSIS_LOCK.release()
             return
