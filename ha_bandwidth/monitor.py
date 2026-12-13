@@ -48,6 +48,7 @@ from ha_dashboard import provision_dashboard
 from ha_mqtt import budget_entities, publish as publish_to_ha, setup_status, spike_entities
 from storage_backup import MAX_BACKUP_SIZE, restore, snapshot
 from storage_diagnostics import storage_diagnostics
+from database_analysis import analyze as analyze_database
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("BANDWIDTH_DATA", "/data"))
@@ -146,6 +147,7 @@ def change_retention(body):
 KINDS = {"host", "app", "peer", "compare", "device"}
 PREVIOUS_BACKUP = DATA / "pre-restore.sqlite3"
 BACKUP_LOCK = threading.Lock()
+DATABASE_ANALYSIS_LOCK = threading.Lock()
 IPINFO_LOCK = threading.Lock()
 OPENWRT_ENABLED = bool(SETTINGS.get("openwrt_url", "").strip())
 
@@ -966,6 +968,17 @@ class Dashboard(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         url = urlsplit(self.path)
+        if url.path == "/api/database-analysis":
+            if not DATABASE_ANALYSIS_LOCK.acquire(blocking=False):
+                self.send_json_error(409, "Databaseanalyse is al actief.")
+                return
+            try:
+                report = analyze_database(DATA, today=datetime.now(ZONE).date())
+                report["storage"] = storage_diagnostics(DATA, RETENTION_DAYS, SETTINGS.get("local_scheduled_backups", False) is True)
+                self.reply(json.dumps(report, indent=2).encode(), "application/json", filename="ha-bandwidth-database-analysis.json")
+            finally:
+                DATABASE_ANALYSIS_LOCK.release()
+            return
         if url.path == "/api/security-center/export":
             version = next((line.partition(":")[2].strip().strip('"') for line in (ROOT / "config.yaml").read_text().splitlines() if line.startswith("version:")), None)
             security_report = export_report(app="HA Bandwidth", version=version)
