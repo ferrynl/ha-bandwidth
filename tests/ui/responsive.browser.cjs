@@ -19,6 +19,11 @@ const path = require('node:path');
    }));
    return;
   }
+  if(name === 'database-analysis'){
+   res.setHeader('Content-Type','application/json');
+   res.end(JSON.stringify({status:'ok',measured_at:'2026-12-13T12:00:00Z',files_bytes:{database:413237248},freelist_bytes:0,tables:[{table:'app_destinations',rows:2514274,allocated_bytes:299020288}],storage:{scheduled_backup_count:10,scheduled_backup_bytes:3000000000,scheduled_backups:[]},rollup_preview:[],optimization_preview:{router_health:{sample_rows:512,raw_payload_bytes:10000,compressed_payload_bytes:1000}}}));
+   return;
+  }
   if(name === 'router-health'){
    res.setHeader('Content-Type','application/json');
    res.end(JSON.stringify({configured:true,samples:[{
@@ -67,14 +72,23 @@ const path = require('node:path');
     assert.equal(await page.evaluate(() => window.scrollY), 0);
    }
    const nav = page.locator('.source-navigation button:not([hidden])');
-   assert.equal(await nav.count(),8);
+   assert.equal(await nav.count(),9);
+   assert.equal(await nav.filter({hasText:'Database Center'}).count(),1);
    assert.equal(await page.locator('[data-kind="host"]').count(),1);
    for (const button of await nav.all()) {
     assert(await button.isVisible());
     const box = await button.boundingBox();
     assert(box.height >= 44 && box.x >= 0 && box.x+box.width <= width+1);
    }
+   await page.locator('.source-navigation [data-kind="database"]').click();
+   await page.locator('#database-results td').first().waitFor();
+   assert.match(await page.locator('#database-results').textContent(),/app_destinations/);
+   assert.match(await page.locator('#database-results').textContent(),/router_health/);
+   assert.equal(await page.locator('#measurement-panel').isVisible(),false);
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth));
+   if(width<1000) await page.locator('.mobile-navigation button').last().click();
    await page.locator('.source-navigation [data-kind="health"]').click();
+   assert.equal(await page.locator('#database-panel').isVisible(),false);
    await page.locator('#health-storage svg').waitFor();
    const title = await page.locator('#health-title').boundingBox();
    const brand = await page.locator('main>header h1').boundingBox();
