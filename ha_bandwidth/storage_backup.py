@@ -5,7 +5,7 @@ from contextlib import closing
 from pathlib import Path
 from health_codec import decode
 
-MAX_BACKUP_SIZE = 256 * 1024 * 1024
+MAX_BACKUP_SIZE = 1024 * 1024 * 1024
 TABLES = {
     "traffic": ("hour", "kind", "source", "label", "rx", "tx"),
     "app_destinations": ("app", "day", "ip", "protocol", "port", "domain", "evidence", "rx", "tx"),

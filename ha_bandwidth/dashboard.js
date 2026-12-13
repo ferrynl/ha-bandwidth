@@ -224,7 +224,7 @@ const translations = new Map([
   ["Download een kopie van alle metingen. Terugzetten vervangt de huidige meetgegevens. De app bewaart vóór het terugzetten automatisch een herstelkopie.",["Download a copy of all measurements. Restoring replaces the current measurements. The app automatically saves a recovery copy before restoring.","Descarga una copia de todas las mediciones. Al restaurar se sustituyen las mediciones actuales. La aplicación guarda automáticamente una copia de recuperación antes de restaurar.","Lade eine Kopie aller Messwerte herunter. Beim Wiederherstellen werden die aktuellen Messdaten ersetzt. Die App speichert vorher automatisch eine Wiederherstellungskopie."]],
   ["Back-up downloaden",["Download backup","Descargar copia de seguridad","Sicherung herunterladen"]],
   ["Kopie van vóór het terugzetten downloaden",["Download pre-restore copy","Descargar copia previa a la restauración","Kopie vor der Wiederherstellung herunterladen"]],
-  ["SQLite-back-up (max. 256 MiB)",["SQLite backup (max. 256 MiB)","Copia SQLite (máx. 256 MiB)","SQLite-Sicherung (max. 256 MiB)"]],
+  ["SQLite-back-up (max. 1 GiB)",["SQLite backup (max. 1 GiB)","Copia SQLite (máx. 1 GiB)","SQLite-Sicherung (max. 1 GiB)"]],
   ["Ik wil de huidige meetgegevens vervangen.",["I want to replace the current measurements.","Quiero sustituir las mediciones actuales.","Ich möchte die aktuellen Messdaten ersetzen."]],
   ["Back-up terugzetten",["Restore backup","Restaurar copia de seguridad","Sicherung wiederherstellen"]],
   ["Periode kiezen",["Choose a period","Elegir período","Zeitraum wählen"]],
@@ -327,7 +327,7 @@ const translations = new Map([
   ["Deze back-up definitief verwijderen?",["Permanently delete this backup?","¿Eliminar esta copia de forma permanente?","Diese Sicherung endgültig löschen?"]],
   ["De meetgegevens zijn teruggezet.",["Measurements restored.","Se han restaurado las mediciones.","Die Messdaten wurden wiederhergestellt."]],
   ["Back-up verwijderd.",["Backup deleted.","Copia eliminada.","Sicherung gelöscht."]],
-  ["Het bestand is groter dan 256 MiB.",["The file exceeds 256 MiB.","El archivo supera los 256 MiB.","Die Datei ist größer als 256 MiB."]],
+  ["Het bestand is groter dan 1 GiB.",["The file exceeds 1 GiB.","El archivo supera los 1 GiB.","Die Datei ist größer als 1 GiB."]],
   ["Back-up terugzetten…",["Restoring backup…","Restaurando copia…","Sicherung wird wiederhergestellt…"]],
   ["Terugzetten mislukt. ",["Restore failed. ","No se pudo restaurar la copia. ","Wiederherstellung fehlgeschlagen. "]],
   ["Dashboard kon de metingen niet ophalen (",["Could not load measurements (","No se pudieron cargar las mediciones (","Messwerte konnten nicht geladen werden ("]],
@@ -1417,8 +1417,8 @@ el("restore-form").addEventListener("submit", async event => {
   const file = el("restore-file").files[0];
   if (!file || !el("restore-confirm").checked) return;
   const status = el("backup-status");
-  if (file.size > 256 * 1024 * 1024) {
-    status.textContent = t("Het bestand is groter dan 256 MiB.");
+  if (file.size > 1024 * 1024 * 1024) {
+    status.textContent = t("Het bestand is groter dan 1 GiB.");
     return;
   }
   const button = el("restore-button");
