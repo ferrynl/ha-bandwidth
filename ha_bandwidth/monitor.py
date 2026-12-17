@@ -1278,8 +1278,14 @@ class Dashboard(BaseHTTPRequestHandler):
         try:
             with tempfile.TemporaryDirectory(dir=DATA) as directory:
                 target = Path(directory) / "upload.sqlite3"
+                current_size = (DATA / "bandwidth.sqlite3").stat().st_size
+                # Allow space for the staged upload, rescue copy, and SQLite journal.
+                reserve = 3 * current_size + 64 * 1024 * 1024
+                limit = min(MAX_BACKUP_SIZE, max(0, (shutil.disk_usage(DATA).free - reserve) // 3))
+                if limit <= 0:
+                    raise ValueError("Onvoldoende vrije opslagruimte voor veilig herstel.")
                 with target.open("wb") as file:
-                    self.receive_body(file, MAX_BACKUP_SIZE)
+                    self.receive_body(file, limit)
                 with BACKUP_LOCK, closing(database()) as connection:
                     rescue = Path(directory) / "pre-restore.sqlite3"
                     restore(connection, target, rescue, PREVIOUS_BACKUP)
@@ -1341,7 +1347,7 @@ class Dashboard(BaseHTTPRequestHandler):
         def copy(count):
             nonlocal remaining
             if count < 0 or count > remaining:
-                raise ValueError("De back-up mag maximaal 256 MiB groot zijn.")
+                raise ValueError("De upload overschrijdt de toegestane grootte of beschikbare opslagruimte.")
             remaining -= count
             while count:
                 data = self.rfile.read(min(count, 65536))
